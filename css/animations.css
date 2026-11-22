@@ -1,0 +1,50 @@
+@keyframes fadeEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.viz-svg-wrap {
+  background: var(--surface-alt);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  overflow: hidden;
+}
+
+.hnsw-node {
+  transition: fill 220ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hnsw-node.visited { fill: #f59e0b; stroke: #b45309; stroke-width: 2.5px; }
+.hnsw-node.active-hop { fill: #2563eb; stroke: #1e40af; stroke-width: 3px; }
+.hnsw-node.target-hit { fill: #10b981; stroke: #047857; stroke-width: 3px; }
+.hnsw-edge-active { stroke: #2563eb; stroke-width: 2.5px; stroke-dasharray: 6 4; }
+
+.token-pill {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.token-pill.selected { background: var(--s3); color: #fff; border-color: var(--s3); }
+
+.expert-card {
+  border: 1.5px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  text-align: center;
+  background: var(--surface-alt);
+}
+.expert-card.active-expert { border-color: var(--s2); background: var(--s2-bg); }
+.expert-card.inactive-expert { opacity: 0.45; }
+
+.flashcard-stage {
+  border: 2px solid var(--s3-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
