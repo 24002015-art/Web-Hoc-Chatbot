@@ -1,21 +1,66 @@
-// Bộ điều phối 3 Giai đoạn Học Tập Chống Ngộp & Giao Diện Màu Sắc Trực Quan
+// Bộ điều phối Học Theo 6 Mảng Chính × 3 Giai Đoạn Tiến Trình
 (function () {
+  const PILLAR_STORAGE_KEY = 'hanoi_explorer_pillars_done_v1';
   const SVG_FILE_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
   const SVG_MOON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
   const SVG_SUN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
 
+  const MEMBER_META = {
+    binh: { name: 'Lê Phú Bình', badgeClass: 'm-binh' },
+    huan: { name: 'Phạm Ngọc Huân', badgeClass: 'm-huan' },
+    thieu: { name: 'Hà Trung Hiếu', badgeClass: 'm-thieu' },
+    dhieu: { name: 'Lê Duy Hiếu', badgeClass: 'm-dhieu' }
+  };
+
   let activeStage = '1'; // '1' | '2' | '3' | 'all'
   let activeMember = 'all';
-  let activeConceptStage = 'all';
-  let conceptInlineQuery = '';
-  let conceptViewMode = 'detailed';
-  let expandedCompactIds = new Set();
-  let expandedDeepInStage2 = new Set();
-  let activeDeepStageFilter = 'all';
+  let selectedStage1Pillar = 'm4';
+  let activePillar = 'm1';
+  let cameFromStage1 = false;
+  let stage2Search = '';
+  let showAllFilesDrawer = false;
+  let allFilesTreeFilter = '';
+  let allFilesSelectedPath = 'project/bot/src/chatbot/chatbot.py';
+  let selectedDocPath = 'README.md';
+  let selectedFileByPillar = {};
+  let expandedLessonProbes = new Set();
+  let forceShowAllPillarFiles = false;
+
+  let activeDeepPillar = 'all';
   let activeVivaCategory = 'all';
-  let selectedFilePath = 'project/bot/src/chatbot/chatbot.py';
-  let fileTreeFilter = '';
-  let selectedArchNodeId = 'query_processor';
+
+  let completedPillars = new Set();
+
+  function loadCompletedPillars() {
+    try {
+      const raw = localStorage.getItem(PILLAR_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          completedPillars = new Set(arr.filter((id) => /^m[1-6]$/.test(id)));
+        }
+      }
+    } catch (_) {
+      completedPillars = new Set();
+    }
+  }
+
+  function saveCompletedPillars() {
+    try {
+      localStorage.setItem(PILLAR_STORAGE_KEY, JSON.stringify([...completedPillars]));
+    } catch (_) {}
+    updatePillarProgressBar();
+  }
+
+  function updatePillarProgressBar() {
+    const count = completedPillars.size;
+    const total = (window.APP_DATA.pillars || []).length || 6;
+    const pct = total ? Math.round((count / total) * 100) : 0;
+    const txt = document.getElementById('pillar-progress-text');
+    const fill = document.getElementById('pillar-progress-fill');
+    if (txt) txt.textContent = `${count} / ${total} Mảng`;
+    if (fill) fill.style.width = `${pct}%`;
+  }
 
   function formatRich(text) {
     if (!text) return '';
@@ -52,8 +97,39 @@
     }
   }
 
-  function matchesMember(owner) {
-    return activeMember === 'all' || owner === activeMember;
+  function matchesMember(itemOrOwner) {
+    if (activeMember === 'all') return true;
+    if (!itemOrOwner) return false;
+    if (typeof itemOrOwner === 'string') return itemOrOwner === activeMember;
+    if (Array.isArray(itemOrOwner.owners) && itemOrOwner.owners.includes(activeMember)) return true;
+    return itemOrOwner.owner === activeMember;
+  }
+
+  function fileLabel(rawPath) {
+    if (rawPath.includes('&')) {
+      return rawPath
+        .split('&')
+        .map((part) => {
+          const clean = part.trim().replace(/\/+$/, '');
+          const seg = clean.split('/').pop();
+          return part.trim().endsWith('/') ? `${seg}/` : seg;
+        })
+        .join(' & ');
+    }
+    const clean = rawPath.replace(/\/+$/, '');
+    return clean.split('/').pop() || rawPath;
+  }
+
+  function getFlatFiles() {
+    const out = [];
+    (window.APP_DATA.fileGroups || []).forEach((g) => {
+      g.files.forEach((f) => out.push({ ...f, groupName: g.groupName }));
+    });
+    return out;
+  }
+
+  function getPillarById(id) {
+    return (window.APP_DATA.pillars || []).find((p) => p.id === id) || window.APP_DATA.pillars[0];
   }
 
   function goToStage(stageVal, sectionId) {
@@ -76,7 +152,7 @@
       setTimeout(() => {
         const el = document.getElementById(sectionId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 50);
+      }, 60);
     } else {
       const firstNav = document.querySelector(`#sidebar-nav .nav-item[data-stage-target="${activeStage === 'all' ? '1' : activeStage}"]`);
       document.querySelectorAll('#sidebar-nav .nav-item').forEach((link) => link.classList.toggle('active', link === firstNav));
@@ -85,37 +161,49 @@
   }
   window.goToStage = goToStage;
 
-  // ==================== GIAI ĐOẠN 1: TỔNG QUAN & AI LÀM GÌ ====================
-  const MEMBER_TECH_TAGS = {
-    binh: ['Python', 'QueryProcessor NLU', 'Hybrid Retriever', 'Recommender', '64 RLock Memory', 'Gemini JSON', 'LaTeX'],
-    huan: ['MiniLM-L12-v2 (384d)', 'ChromaDB HNSW', 'SHA-256 Fingerprint', 'Flask REST API', 'HTML/CSS/JS', 'localStorage'],
-    thieu: ['Selenium WebDriver', 'BeautifulSoup4', 'Unicode NFC', 'Deduplication', '14-Field Schema', 'Project Docs'],
-    dhieu: ['Selenium Headless', 'Attraction Filter', 'Pytest 120 Baseline', '67 Unit Tests', 'P@5 / R@5 / NDCG@5']
-  };
+  function openPillarInStage2(pillarId, opts = {}) {
+    activePillar = pillarId || 'm1';
+    cameFromStage1 = Boolean(opts.fromStage1);
+    forceShowAllPillarFiles = false;
+    if (opts.filePath) {
+      selectedFileByPillar[activePillar] = opts.filePath;
+    }
+    renderStage2Workspace();
+    goToStage('2', opts.targetSection || 'sec-s2-pillars');
+  }
 
-  const MEMBER_SIMPLE_WORK = {
-    binh: [
-      'Thiết kế khung dữ liệu chung & bộ hiểu câu hỏi tiếng Việt (không cần tốn lượt gọi Gemini).',
-      'Viết bộ lọc cứng + công thức xếp hạng trọng số động + bộ nhớ phiên 64 RLock.',
-      'Nối Google Gemini API kèm tầng kiểm tra chống bịa giá/ID và cơ chế dự phòng Fallback.'
-    ],
-    huan: [
-      'Biến 1.691 địa điểm thành vector 384 chiều lưu vào cơ sở dữ liệu ChromaDB.',
-      'Viết web server Flask với 10 API (/api/chat, /api/places...) & giao diện chat.',
-      'Xử lý đường dẫn Windows HNSW, tải lười LazyRetriever & làm Slide bảo vệ.'
-    ],
-    thieu: [
-      'Cào 298 trang web ẩm thực & đồ uống ở 12 quận -> thu được 1.375 quán ăn/cafe.',
-      'Hợp nhất với nhánh vui chơi thành 1.692 bản -> lọc trùng còn 1.691 địa điểm chuẩn 14 trường.',
-      'Làm sạch chữ tiếng Việt NFC, gán tags tìm kiếm & viết tài liệu hướng dẫn kỹ thuật.'
-    ],
-    dhieu: [
-      'Cào 25 trang du lịch -> thu được 317 điểm vui chơi, di tích, chùa, công viên, thể thao.',
-      'Xây dựng và chạy bộ kiểm thử tự động gồm 67 ca code test + 120 ca baseline.',
-      'Đo các chỉ số thực nghiệm (NDCG@5 = 0,9692) và theo dõi sửa sạch 22 lỗi ban đầu.'
-    ]
-  };
+  function renderActiveMemberBanner() {
+    const banner = document.getElementById('active-member-banner');
+    if (!banner) return;
+    if (activeMember === 'all') {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+    const memberObj = (window.APP_DATA.members || []).find((m) => m.id === activeMember);
+    const meta = MEMBER_META[activeMember] || { name: activeMember, badgeClass: '' };
+    const ownedPillars = (memberObj && memberObj.pillars ? memberObj.pillars : [])
+      .map((pid) => {
+        const p = getPillarById(pid);
+        return p ? `<span class="pillar-chip ${p.accentClass}">${p.shortLabel}</span>` : '';
+      })
+      .join(' ');
 
+    banner.classList.remove('hidden');
+    banner.innerHTML = `
+      <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong>Đang lọc nội dung theo:</strong>
+        <span class="m-chip ${meta.badgeClass}"><span class="m-dot"></span>${meta.name}</span>
+        <span style="color:var(--text-secondary);">Phụ trách chính:</span>
+        ${ownedPillars}
+      </div>
+      <button type="button" class="btn" id="clear-member-filter-btn" style="height:32px; font-size:12.5px;">Xem lại toàn bộ cả nhóm</button>
+    `;
+    const resetBtn = banner.querySelector('#clear-member-filter-btn');
+    if (resetBtn) resetBtn.addEventListener('click', () => setActiveMember('all'));
+  }
+
+  // ==================== GIAI ĐOẠN 1: TỔNG QUAN & SƠ ĐỒ 6 MẢNG ====================
   function renderStage1Overview() {
     const mount = document.getElementById('s1-overview-mount');
     const data = window.APP_DATA.overview;
@@ -133,30 +221,30 @@
       </div>
 
       <div class="card">
-        <h3>Hiểu nhanh đồ án trong 4 ô màu (Không cần biết lập trình)</h3>
+        <h3>Hiểu nhanh đồ án trong 4 ô màu (Chưa cần biết lập trình)</h3>
         <div class="grid-2" style="margin-top:10px;">
           <div class="color-tile tile-blue">
-            <h4>1. Bài toán thực tế cần giải</h4>
-            <p style="margin:0; font-size:13.5px;">Người dùng muốn tìm quán ăn, cafe, điểm vui chơi ở 12 quận Hà Nội theo nhiều điều kiện cùng lúc (ví dụ: <em>"Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k"</em>).</p>
+            <h4>1. Bài toán cần giải</h4>
+            <p style="margin:0; font-size:13.5px;">Khách du lịch hoặc sinh viên ở Hà Nội muốn hỏi kiểu tự nhiên: <em>"Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k"</em> thay vì tự đi đọc hàng chục bài blog rải rác.</p>
           </div>
           <div class="color-tile tile-amber">
-            <h4>2. Tại sao hỏi thẳng ChatGPT / Gemini hay bị sai?</h4>
-            <p style="margin:0; font-size:13.5px;">LLM thông thường hay mắc bệnh <strong>Ảo giác (Hallucination)</strong>: tự bịa ra tên quán không có thật, bịa giá tiền hoặc đoán sai quận.</p>
+            <h4>2. Sao không hỏi thẳng ChatGPT / Gemini?</h4>
+            <p style="margin:0; font-size:13.5px;">Các mô hình AI thông thường dễ tự bịa ra tên quán không có thật, nhớ sai địa chỉ hoặc đoán bừa giá tiền (gọi là <strong>Ảo giác</strong>).</p>
           </div>
           <div class="color-tile tile-green">
-            <h4>3. Cách làm của nhóm aespa (Modular RAG)</h4>
-            <p style="margin:0; font-size:13.5px;">Nhóm tự cào <strong>1.691 địa điểm thật</strong>. Khi bạn hỏi, Code Python tự lọc đúng quận/giá/món rồi mới đưa tối đa <strong>3 quán thật</strong> cho Gemini viết thành câu trả lời tự nhiên.</p>
+            <h4>3. Cách làm của nhóm aespa</h4>
+            <p style="margin:0; font-size:13.5px;">Nhóm tự thu thập <strong>1.691 địa điểm thật</strong>. Khi bạn hỏi, máy tự lọc đúng quận/giá/món từ kho thật trước, rồi mới đưa tối đa <strong>3 quán thật</strong> nhờ Gemini viết lại cho tự nhiên.</p>
           </div>
           <div class="color-tile tile-purple">
-            <h4>4. Điểm mạnh: Chạy được cả khi mất mạng / không API Key</h4>
-            <p style="margin:0; font-size:13.5px;">Nhờ hiểu câu hỏi, tìm kiếm ChromaDB và xếp hạng chạy 100% cục bộ bằng Python. Nếu lỗi Gemini API, hệ thống tự chuyển sang <strong>Fallback tất định</strong> từ dữ liệu thật.</p>
+            <h4>4. Dùng được cả khi mất kết nối AI</h4>
+            <p style="margin:0; font-size:13.5px;">Phần hiểu tiếng Việt, tìm kiếm và chấm điểm chạy ngay trên máy chủ Python. Nếu Gemini bận hoặc mất mạng, bot tự dùng câu trả lời dự phòng từ dữ liệu thật.</p>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Bản đồ phân công 4 thành viên: Ai làm gì &amp; Dùng công nghệ gì?</h3>
-        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">Bấm nút lọc trên từng thẻ nếu bạn chỉ muốn xem phần việc của riêng mình hoặc kiểm tra chéo phần của bạn cùng nhóm.</p>
+        <h3>4 thành viên làm gì &amp; phụ trách Mảng nào?</h3>
+        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">Bấm nút lọc trên từng thẻ để chỉ xem phần việc của riêng bạn đó xuyên suốt cả 3 giai đoạn.</p>
         <div class="grid-2">
           ${members.map((m) => `
             <div class="member-card member-card-${m.id}" style="${activeMember === m.id ? 'box-shadow:var(--shadow-md);' : ''}">
@@ -164,12 +252,18 @@
                 <span class="m-chip ${m.badgeClass}"><span class="m-dot"></span>${m.name} · ${m.studentId}</span>
                 <code>@${m.github}</code>
               </div>
-              <div style="font-size:12.5px; font-weight:700; color:var(--text-secondary); margin-bottom:6px;">${m.role}</div>
+              <div style="margin-bottom:8px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span style="font-size:12.5px; font-weight:700; color:var(--text-secondary);">Phụ trách:</span>
+                ${(m.pillars || []).map((pid) => {
+                  const p = getPillarById(pid);
+                  return p ? `<span class="pillar-chip ${p.accentClass}">${p.shortLabel}</span>` : '';
+                }).join('')}
+              </div>
               <ul style="margin:0 0 10px; padding-left:16px; font-size:13px;">
-                ${MEMBER_SIMPLE_WORK[m.id].map((line) => `<li style="margin-bottom:3px;">${line}</li>`).join('')}
+                ${(m.plainWork || []).map((line) => `<li style="margin-bottom:3px;">${line}</li>`).join('')}
               </ul>
               <div style="margin-bottom:10px;">
-                ${MEMBER_TECH_TAGS[m.id].map((t) => `<span class="tech-pill">${t}</span>`).join('')}
+                ${(m.plainTools || []).map((t) => `<span class="tech-pill">${t}</span>`).join('')}
               </div>
               <button type="button" class="btn ${activeMember === m.id ? 'btn-primary' : ''}" data-pick-member="${m.id}">
                 ${activeMember === m.id ? 'Đang lọc theo bạn này (Xem cả nhóm)' : 'Lọc web theo phần bạn này'}
@@ -179,23 +273,23 @@
         </div>
 
         <div style="margin-top:16px;">
-          <strong style="font-size:13.5px;">Dây chuyền 4 người ghép sản phẩm với nhau thế nào?</strong>
+          <strong style="font-size:13.5px;">4 người ghép việc vào 6 Mảng của hệ thống như thế nào?</strong>
           <div class="handoff-chain">
             <div class="handoff-step tile-amber">
-              <strong>Bước 1 · Trung Hiếu &amp; Duy Hiếu</strong><br>
-              Cào 323 URL -> gom 1.692 mục thô -> làm sạch thành <strong>1.691 địa điểm (14 trường)</strong>.
+              <strong>Mảng 1 · Trung Hiếu, Duy Hiếu &amp; Bình</strong><br>
+              Cào 323 trang web $\rightarrow$ gộp 1.692 bản $\rightarrow$ làm sạch thành <strong>1.691 địa điểm chuẩn</strong>.
             </div>
             <div class="handoff-step tile-green">
-              <strong>Bước 2 · Ngọc Huân</strong><br>
-              Biến 1.691 quán thành vector 384d lưu <strong>ChromaDB</strong> và dựng <strong>Web Flask</strong>.
+              <strong>Mảng 2 · Ngọc Huân</strong><br>
+              Biến 1.691 quán thành kho tìm kiếm thông minh <strong>ChromaDB</strong> chạy sẵn trước.
             </div>
             <div class="handoff-step tile-blue">
-              <strong>Bước 3 · Phú Bình</strong><br>
-              Viết não <strong>QueryProcessor</strong>, lọc <strong>_eligible</strong>, xếp hạng &amp; nối <strong>Gemini + Hậu kiểm</strong>.
+              <strong>Mảng 3, 4, 5 · Ngọc Huân &amp; Phú Bình</strong><br>
+              Làm <strong>Web chat + Bộ nhớ</strong>, hiểu câu tiếng Việt, lọc thép &amp; chọn Top-5 quán.
             </div>
             <div class="handoff-step tile-purple">
-              <strong>Bước 4 · Duy Hiếu &amp; Cả nhóm</strong><br>
-              Kiểm thử <strong>187 kịch bản</strong> (0 lỗi), viết báo cáo LaTeX &amp; Slide bảo vệ.
+              <strong>Mảng 6 · Phú Bình &amp; Duy Hiếu</strong><br>
+              Nhờ Gemini viết câu trả lời an toàn (chống bịa) &amp; chạy kiểm thử <strong>187 kịch bản</strong>.
             </div>
           </div>
         </div>
@@ -208,402 +302,427 @@
         setActiveMember(activeMember === id ? 'all' : id);
       });
     });
+    renderMath(mount);
   }
 
-  const ARCH_SVG_NODES = {
-    crawler: {
-      title: '1. Crawler 1 & 2 (Thu thập dữ liệu thô)',
-      owner: 'Hà Trung Hiếu & Lê Duy Hiếu',
-      file: 'project/crawler/crawler_1/crawl_food_details.py',
-      desc: 'Dùng trình duyệt tự động Selenium + BeautifulSoup đi cào 323 trang web ở 12 quận Hà Nội: nhánh 1 lấy 1.375 quán ăn/cafe, nhánh 2 lấy 317 điểm vui chơi/di tích.'
-    },
-    preprocess: {
-      title: '2. Preprocess & DataLoader (Làm sạch & Kiểm định)',
-      owner: 'Hà Trung Hiếu & Lê Phú Bình',
-      file: 'project/preprocessing/preprocess.py',
-      desc: 'Hợp nhất 1.375 + 317 = 1.692 bản -> xóa 1 bản trùng còn đúng 1.691 địa điểm chuẩn 14 trường; sửa 17 lỗi nhầm thể loại và khóa tọa độ chưa kiểm chứng.'
-    },
-    chromadb: {
-      title: '3. MiniLM-L12-v2 (384 chiều) & ChromaDB HNSW',
-      owner: 'Phạm Ngọc Huân',
-      file: 'project/bot/src/chatbot/chroma_manager.py',
-      desc: 'Chuyển mô tả mỗi quán thành 384 con số (vector ngữ nghĩa), lưu vào kho ChromaDB để tìm quán đồng nghĩa cực nhanh kèm 13 thông tin lọc (quận, giá, loại).'
-    },
-    flask_web: {
-      title: '4. Giao diện Web & Flask REST API',
-      owner: 'Phạm Ngọc Huân',
-      file: 'project/bot/src/web/services/chat_service.py',
-      desc: 'Nhận câu chat từ trình duyệt (/api/chat), kiểm tra giới hạn 128 KiB / 500 ký tự, nhận câu trả lời và hiển thị thẻ quán lấy trực tiếp từ dữ liệu gốc máy chủ.'
-    },
-    query_processor: {
-      title: '5. QueryProcessor & menu.py (Bộ hiểu câu hỏi tiếng Việt)',
-      owner: 'Lê Phú Bình',
-      file: 'project/bot/src/chatbot/query_processor.py',
-      desc: 'Đọc câu tiếng Việt tự nhiên để bóc tách: Bạn muốn đi Quận nào, Loại gì, Món gì, Tối đa bao nhiêu tiền, Trời có mưa không? Biết tránh bẫy tên phố Chùa Láng và hỏi lại cơ sở HUS.'
-    },
-    retriever: {
-      title: '6. Hybrid Retriever (Tìm kiếm 2 nhánh)',
-      owner: 'Lê Phú Bình',
-      file: 'project/bot/src/chatbot/retriever.py',
-      desc: 'Vừa tìm Top-50 quán giống nghĩa nhất trong ChromaDB, vừa quét khớp thẳng tên riêng (như "Văn Miếu Quốc Tử Giám") để quán gọi đích danh không bị tụt hạng.'
-    },
-    ranker: {
-      title: '7. _eligible & Recommender (Lọc cứng & Chấm điểm)',
-      owner: 'Lê Phú Bình',
-      file: 'project/bot/src/chatbot/recommender.py',
-      desc: 'Loại bỏ thẳng tay quán quá ngân sách, sai quận, hoặc ghi "đã ngừng bán" món đang tìm; sau đó chấm điểm chọn Top-5 quán tốt nhất.'
-    },
-    gemini: {
-      title: '8. Gemini API + Hậu kiểm chống bịa & Bộ nhớ phiên',
-      owner: 'Lê Phú Bình',
-      file: 'project/bot/src/chatbot/chatbot.py',
-      desc: 'Đưa tối đa 3 quán tốt nhất cho Gemini viết lời khuyên thân thiện. Kiểm tra lại xem Gemini có bịa giá/ID lạ không; nếu có lỗi thì dùng câu trả lời dự phòng Python.'
-    }
-  };
+  function renderPillarCardHTML(p) {
+    const isSel = selectedStage1Pillar === p.id;
+    const isDimmed = activeMember !== 'all' && !(p.owners || []).includes(activeMember);
+    const ownersChips = (p.owners || [])
+      .map((oid) => {
+        const mm = MEMBER_META[oid];
+        return mm ? `<span class="m-chip ${mm.badgeClass}" style="font-size:11px; padding:1px 7px;"><span class="m-dot"></span>${mm.name.split(' ').slice(-2).join(' ')}</span>` : '';
+      })
+      .join(' ');
+    return `
+      <button type="button" class="pillar-map-card ${p.accentClass} ${isSel ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}" data-s1-pillar="${p.id}">
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">
+          <span class="pillar-chip ${p.accentClass}">${p.shortLabel}</span>
+          <span style="font-size:11px; font-weight:600; color:var(--text-muted);">${isSel ? 'Đang xem' : 'Bấm xem'}</span>
+        </div>
+        <div class="pillar-map-title">${p.title.replace(/^Mảng \d+\s*[·-]\s*/i, '')}</div>
+        <div class="pillar-map-desc">${p.simpleDesc}</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:auto; padding-top:4px;">${ownersChips}</div>
+      </button>
+    `;
+  }
 
   function renderStage1Arch() {
     const mount = document.getElementById('s1-arch-mount');
-    const nodeInfo = ARCH_SVG_NODES[selectedArchNodeId] || ARCH_SVG_NODES.query_processor;
+    const pillars = window.APP_DATA.pillars || [];
+    const offlinePillars = pillars.filter((p) => p.phase === 'offline');
+    const onlinePillars = pillars.filter((p) => p.phase === 'online');
+    const activeInfo = getPillarById(selectedStage1Pillar);
 
     mount.innerHTML = `
       <div class="arch-svg-panel">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <h3 style="margin:0;">Sơ đồ tổng quát mô hình (Bấm vào từng hộp màu để biết phần đó dùng làm gì)</h3>
-          <span style="font-size:12px; color:var(--text-muted);">Hàng trên: Chuẩn bị dữ liệu (Offline) · Hàng dưới: Trả lời chat (Online)</span>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <h3 style="margin:0;">Sơ đồ 6 Mảng chính của hệ thống (Khung học xuyên suốt cả Web)</h3>
+          <span style="font-size:12px; color:var(--text-muted);">Bấm vào bất kỳ Mảng nào để đọc nhanh luồng Vào $\rightarrow$ Ra</span>
         </div>
 
-        <div class="viz-svg-wrap" style="overflow-x:auto;">
-          <svg viewBox="0 0 920 260" width="100%" style="min-width:680px; display:block;">
-            <defs>
-              <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
-              </marker>
-            </defs>
-
-            <text x="16" y="22" font-size="11.5" font-weight="700" fill="#0d9488">PHA 1 — OFFLINE (CHUẨN BỊ KHO 1.691 ĐỊA ĐIỂM TRƯỚC KHI MỞ WEB)</text>
-            <g class="arch-svg-node ${selectedArchNodeId === 'crawler' ? 'selected' : ''}" data-arch-node="crawler">
-              <rect x="16" y="34" width="210" height="62" rx="10" fill="#fffbeb" stroke="#f59e0b"/>
-              <text x="28" y="56" font-size="12.5" font-weight="700" fill="#92400e">1. Crawler 1 &amp; 2 (323 URL)</text>
-              <text x="28" y="74" font-size="11" fill="#78350f">1.375 ăn uống + 317 vui chơi</text>
-              <text x="28" y="88" font-size="10.5" fill="#b45309">Trung Hiếu · Duy Hiếu</text>
-            </g>
-            <line x1="226" y1="65" x2="278" y2="65" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'preprocess' ? 'selected' : ''}" data-arch-node="preprocess">
-              <rect x="282" y="34" width="240" height="62" rx="10" fill="#ecfdf5" stroke="#10b981"/>
-              <text x="294" y="56" font-size="12.5" font-weight="700" fill="#065f46">2. Preprocess &amp; DataLoader</text>
-              <text x="294" y="74" font-size="11" fill="#047857">1.691 địa điểm (14 trường, 17 fix)</text>
-              <text x="294" y="88" font-size="10.5" fill="#059669">Trung Hiếu · Phú Bình</text>
-            </g>
-            <line x1="522" y1="65" x2="574" y2="65" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'chromadb' ? 'selected' : ''}" data-arch-node="chromadb">
-              <rect x="578" y="34" width="320" height="62" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
-              <text x="590" y="56" font-size="12.5" font-weight="700" fill="#115e59">3. MiniLM-L12-v2 (384d) + ChromaDB</text>
-              <text x="590" y="74" font-size="11" fill="#0f766e">Cosine space · 13 metadata · SHA-256</text>
-              <text x="590" y="88" font-size="10.5" fill="#0d9488">Phạm Ngọc Huân (index_data.py)</text>
-            </g>
-
-            <line x1="16" y1="116" x2="898" y2="116" stroke="#94a3b8" stroke-opacity="0.35" stroke-dasharray="4 4"/>
-            <text x="16" y="138" font-size="11.5" font-weight="700" fill="#2563eb">PHA 2 — ONLINE (CHẠY TỨC THÌ KHI NGƯỜI DÙNG CHAT TRÊN WEB)</text>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'flask_web' ? 'selected' : ''}" data-arch-node="flask_web">
-              <rect x="16" y="152" width="154" height="74" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
-              <text x="26" y="174" font-size="12" font-weight="700" fill="#115e59">4. Flask Web UI</text>
-              <text x="26" y="191" font-size="10.5" fill="#0f766e">/api/chat (128 KiB)</text>
-              <text x="26" y="206" font-size="10.5" fill="#0f766e">Thẻ quán từ Server</text>
-              <text x="26" y="219" font-size="10" fill="#0d9488">Phạm Ngọc Huân</text>
-            </g>
-            <line x1="170" y1="189" x2="196" y2="189" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'query_processor' ? 'selected' : ''}" data-arch-node="query_processor">
-              <rect x="200" y="152" width="164" height="74" rx="10" fill="#eff6ff" stroke="#2563eb"/>
-              <text x="210" y="174" font-size="12" font-weight="700" fill="#1e40af">5. QueryProcessor</text>
-              <text x="210" y="191" font-size="10.5" fill="#1d4ed8">Tách ý định, quận, giá</text>
-              <text x="210" y="206" font-size="10.5" fill="#1d4ed8">HUS &amp; Chùa Láng fix</text>
-              <text x="210" y="219" font-size="10" fill="#2563eb">Lê Phú Bình</text>
-            </g>
-            <line x1="364" y1="189" x2="390" y2="189" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'retriever' ? 'selected' : ''}" data-arch-node="retriever">
-              <rect x="394" y="152" width="154" height="74" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
-              <text x="404" y="174" font-size="12" font-weight="700" fill="#1e40af">6. Hybrid Retriever</text>
-              <text x="404" y="191" font-size="10.5" fill="#1d4ed8">Top-50 Chroma HNSW</text>
-              <text x="404" y="206" font-size="10.5" fill="#1d4ed8">+ Khớp tên >= 3 từ</text>
-              <text x="404" y="219" font-size="10" fill="#2563eb">Lê Phú Bình</text>
-            </g>
-            <line x1="548" y1="189" x2="574" y2="189" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <line x1="738" y1="96" x2="738" y2="128" stroke="#0d9488" stroke-width="1.5"/>
-            <line x1="738" y1="128" x2="471" y2="128" stroke="#0d9488" stroke-width="1.5"/>
-            <line x1="471" y1="128" x2="471" y2="150" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'ranker' ? 'selected' : ''}" data-arch-node="ranker">
-              <rect x="578" y="152" width="154" height="74" rx="10" fill="#f5f3ff" stroke="#7c3aed"/>
-              <text x="588" y="174" font-size="12" font-weight="700" fill="#5b21b6">7. Eligible &amp; Ranker</text>
-              <text x="588" y="191" font-size="10.5" fill="#6d28d9">Lọc cứng + Trọng số</text>
-              <text x="588" y="206" font-size="10.5" fill="#6d28d9">động -> Top-5 quán</text>
-              <text x="588" y="219" font-size="10" fill="#7c3aed">Lê Phú Bình</text>
-            </g>
-            <line x1="732" y1="189" x2="758" y2="189" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrowHead)"/>
-
-            <g class="arch-svg-node ${selectedArchNodeId === 'gemini' ? 'selected' : ''}" data-arch-node="gemini">
-              <rect x="762" y="152" width="142" height="74" rx="10" fill="#fef3c7" stroke="#d97706"/>
-              <text x="772" y="174" font-size="12" font-weight="700" fill="#92400e">8. Gemini + Guard</text>
-              <text x="772" y="191" font-size="10.5" fill="#b45309">Top-3 JSON + Hậu kiểm</text>
-              <text x="772" y="206" font-size="10.5" fill="#b45309">Fallback + 64 RLock</text>
-              <text x="772" y="219" font-size="10" fill="#d97706">Lê Phú Bình</text>
-            </g>
-          </svg>
-        </div>
-
-        <div id="arch-svg-inspector" class="layer-code" style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <div style="flex:1; min-width:260px;">
-            <span class="layer-title">${nodeInfo.title} · Phụ trách: ${nodeInfo.owner}</span>
-            <div style="font-size:13.5px;">${formatRich(nodeInfo.desc)}</div>
+        <div class="pillar-phase-band">
+          <div class="phase-band-head" style="color:var(--s2);">PHA 1 — CHUẨN BỊ KHO DỮ LIỆU TRƯỚC KHI MỞ WEB (OFFLINE)</div>
+          <div class="pillar-row-offline">
+            ${offlinePillars.map(renderPillarCardHTML).join('')}
           </div>
-          <button type="button" class="btn btn-primary" data-jump-file="${nodeInfo.file}">Xem file ${nodeInfo.file.split('/').pop()} ở Giai đoạn 2 →</button>
+        </div>
+
+        <div class="pillar-connector-note">
+          <strong>Kết nối giữa 2 pha:</strong> Kho 1.691 địa điểm chuẩn từ <strong>Mảng 1</strong> và chỉ mục tìm kiếm thông minh của <strong>Mảng 2</strong> luôn nằm sẵn trên máy chủ để <strong>Mảng 5</strong> dùng ngay mỗi khi khách gửi tin nhắn.
+        </div>
+
+        <div class="pillar-phase-band">
+          <div class="phase-band-head" style="color:var(--s1);">PHA 2 — XỬ LÝ TỨC THÌ KHI KHÁCH CHAT TRÊN WEB (ONLINE)</div>
+          <div class="pillar-row-online">
+            ${onlinePillars.map(renderPillarCardHTML).join('')}
+          </div>
+        </div>
+
+        <div id="arch-pillar-inspector" class="layer-code" style="margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+            <div>
+              <span class="pillar-chip ${activeInfo.accentClass}" style="margin-right:6px;">${activeInfo.shortLabel}</span>
+              <strong style="font-size:15px;">${activeInfo.title}</strong>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin-top:2px;">Phụ trách: <strong>${activeInfo.ownerLabel}</strong></div>
+            </div>
+            <button type="button" class="btn btn-primary" data-jump-pillar="${activeInfo.id}">Học chi tiết ${activeInfo.shortLabel} ở Giai đoạn 2 →</button>
+          </div>
+
+          <div class="pillar-handoff-strip">
+            <div class="handoff-cell"><strong>1. Nhận vào:</strong><br>${activeInfo.inputPlain}</div>
+            <div class="handoff-cell"><strong>2. Xử lý việc gì:</strong><br>${activeInfo.processPlain}</div>
+            <div class="handoff-cell"><strong>3. Đưa ra tiếp:</strong><br>${activeInfo.outputPlain}</div>
+          </div>
+
+          <div style="margin-top:8px; font-size:13px; color:var(--text-secondary);">
+            <strong>Vì sao phải có ${activeInfo.shortLabel}?</strong> ${activeInfo.keyTakeaway}
+          </div>
         </div>
       </div>
     `;
 
-    mount.querySelectorAll('[data-arch-node]').forEach((el) => {
-      el.addEventListener('click', () => {
-        selectedArchNodeId = el.dataset.archNode;
+    mount.querySelectorAll('[data-s1-pillar]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedStage1Pillar = btn.dataset.s1Pillar;
         renderStage1Arch();
       });
     });
-    mount.querySelectorAll('[data-jump-file]').forEach((btn) => {
+
+    mount.querySelectorAll('[data-jump-pillar]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedFilePath = btn.dataset.jumpFile;
-        activeMember = 'all';
-        document.getElementById('global-member-filter').value = 'all';
-        renderFiles();
-        goToStage('2', 'sec-s2-files');
+        openPillarInStage2(btn.dataset.jumpPillar, { fromStage1: true, targetSection: 'sec-s2-pillars' });
       });
     });
+    renderMath(mount);
   }
 
-  // ==================== GIAI ĐOẠN 2: HỌC TUẦN TỰ 28 KHÁI NIỆM + FILE CODE ====================
-  function renderConcepts() {
-    const tabsMount = document.getElementById('concept-stage-tabs');
-    const listMount = document.getElementById('concepts-mount');
+  // ==================== GIAI ĐOẠN 2: HỌC TỪNG MẢNG (LÝ THUYẾT + FILE CODE CÙNG CHỖ) ====================
+  function renderStage2Workspace() {
+    const returnMount = document.getElementById('s2-return-banner');
+    const stepperMount = document.getElementById('s2-pillar-stepper');
+    const workspaceMount = document.getElementById('s2-pillar-workspace');
+    if (!returnMount || !stepperMount || !workspaceMount) return;
 
-    tabsMount.innerHTML = window.APP_DATA.conceptStages.map((s) => `
-      <button type="button" class="tab-btn ${activeConceptStage === s.id ? 'active' : ''}" data-stage="${s.id}">${s.label}</button>
-    `).join('');
+    const pillars = window.APP_DATA.pillars || [];
+    const lessons = window.APP_DATA.stage2Lessons || [];
+    const allFiles = getFlatFiles();
+    const curPillar = getPillarById(activePillar);
+    const curIdx = pillars.findIndex((p) => p.id === curPillar.id);
 
-    tabsMount.querySelectorAll('.tab-btn').forEach((btn) => {
+    if (cameFromStage1) {
+      returnMount.innerHTML = `
+        <div class="return-context-bar">
+          <span>Bạn vừa bấm sang <strong>${curPillar.shortLabel} · ${curPillar.title}</strong> từ Sơ đồ tổng quan ở Giai đoạn 1.</span>
+          <button type="button" class="btn btn-soft" id="s2-back-to-s1-btn">← Quay lại Sơ đồ 6 Mảng (Giai đoạn 1)</button>
+        </div>
+      `;
+      const backBtn = returnMount.querySelector('#s2-back-to-s1-btn');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          cameFromStage1 = false;
+          renderStage2Workspace();
+          goToStage('1', 'sec-s1-flow');
+        });
+      }
+    } else {
+      returnMount.innerHTML = '';
+    }
+
+    stepperMount.innerHTML = `
+      <div class="pillar-stepper">
+        ${pillars.map((p) => {
+          const pLessons = lessons.filter((l) => l.pillar === p.id);
+          const pFiles = allFiles.filter((f) => f.pillar === p.id);
+          const isDone = completedPillars.has(p.id);
+          const isActive = p.id === curPillar.id;
+          const isDimmed = activeMember !== 'all' && !(p.owners || []).includes(activeMember);
+          return `
+            <button type="button" class="pillar-tab ${isActive ? 'active' : ''} ${isDimmed ? 'dimmed' : ''}" data-select-pillar="${p.id}">
+              <div class="pillar-tab-top">
+                <span class="pillar-chip ${p.accentClass}">${p.shortLabel}</span>
+                ${isDone ? '<span class="pillar-done-badge">✓ Đã học</span>' : ''}
+              </div>
+              <div class="pillar-tab-title">${p.title}</div>
+              <div class="pillar-tab-meta">${pLessons.length} bài · ${pFiles.length} file</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; flex:1;">
+          <input id="s2-inline-search" class="inline-search-input" style="flex:1; min-width:220px; max-width:440px;" type="text"
+                 value="${stage2Search.replace(/"/g, '&quot;')}"
+                 placeholder="Tìm nhanh bài học hoặc tên file trong 6 Mảng..." />
+          ${stage2Search.trim() ? '<button type="button" class="btn" id="s2-clear-search-btn">Xóa tìm kiếm</button>' : ''}
+        </div>
+        <span style="font-size:12.5px; color:var(--text-muted);">Mỗi Mảng gom sẵn cả <strong>kiến thức dễ hiểu</strong> lẫn <strong>file code</strong> của riêng Mảng đó</span>
+      </div>
+    `;
+
+    stepperMount.querySelectorAll('[data-select-pillar]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeConceptStage = btn.dataset.stage;
-        renderConcepts();
+        stage2Search = '';
+        openPillarInStage2(btn.dataset.selectPillar, { fromStage1: cameFromStage1, scrollToWorkspace: false });
       });
     });
 
-    const qLower = conceptInlineQuery.trim().toLowerCase();
-    const filtered = window.APP_DATA.concepts.filter((c) => {
-      const okStage = activeConceptStage === 'all' || c.stage === activeConceptStage;
-      const okMember = matchesMember(c.owner);
-      const okText = !qLower || `${c.title} ${c.oneLiner} ${c.beginner} ${c.deep} ${c.codeRef}`.toLowerCase().includes(qLower);
-      return okStage && okMember && okText;
-    });
+    const s2SearchInput = stepperMount.querySelector('#s2-inline-search');
+    if (s2SearchInput) {
+      s2SearchInput.addEventListener('input', (e) => {
+        stage2Search = e.target.value;
+        const caret = e.target.selectionStart;
+        renderStage2Workspace();
+        const fresh = document.getElementById('s2-inline-search');
+        if (fresh) {
+          fresh.focus();
+          fresh.setSelectionRange(caret, caret);
+        }
+      });
+    }
+    const clearSearchBtn = stepperMount.querySelector('#s2-clear-search-btn');
+    if (clearSearchBtn) {
+      clearSearchBtn.addEventListener('click', () => {
+        stage2Search = '';
+        renderStage2Workspace();
+      });
+    }
 
-    if (filtered.length === 0) {
-      listMount.innerHTML = `<div class="card">Không có khái niệm nào khớp bộ lọc hiện tại.</div>`;
+    // If user typed a Stage 2 search query, show cross-pillar matches right here
+    const qLower = stage2Search.trim().toLowerCase();
+    if (qLower) {
+      const lessonHits = lessons.filter((l) => matchesMember(l) && `${l.title} ${l.oneLiner} ${l.beginner} ${l.codeRef}`.toLowerCase().includes(qLower));
+      const fileHits = allFiles.filter((f) => matchesMember(f) && `${f.path} ${f.purpose} ${f.functions.join(' ')}`.toLowerCase().includes(qLower));
+      workspaceMount.innerHTML = `
+        <div class="card">
+          <h3>Kết quả tìm kiếm trong Giai đoạn 2 cho "${stage2Search.replace(/</g, '&lt;')}" (${lessonHits.length} bài học · ${fileHits.length} file)</h3>
+          ${lessonHits.length === 0 && fileHits.length === 0 ? '<p style="color:var(--text-muted);">Không tìm thấy bài học hay file nào khớp từ khóa.</p>' : ''}
+          ${lessonHits.length ? `
+            <h4 style="margin-top:12px;">Bài học phù hợp</h4>
+            ${lessonHits.map((l) => {
+              const p = getPillarById(l.pillar);
+              return `
+                <div class="layer-analogy" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div>
+                    <span class="pillar-chip ${p.accentClass}" style="margin-right:6px;">${p.shortLabel}</span>
+                    <strong>${formatRich(l.title)}</strong>
+                    <div style="font-size:13px; color:var(--text-secondary);">${formatRich(l.oneLiner)}</div>
+                  </div>
+                  <button type="button" class="btn btn-primary" data-jump-search-pillar="${p.id}" data-jump-lesson="${l.id}">Mở trong ${p.shortLabel} →</button>
+                </div>
+              `;
+            }).join('')}
+          ` : ''}
+          ${fileHits.length ? `
+            <h4 style="margin-top:14px;">File mã nguồn phù hợp</h4>
+            ${fileHits.map((f) => {
+              const p = f.pillar === 'docs' ? null : getPillarById(f.pillar);
+              return `
+                <div class="layer-code" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div>
+                    <span class="pillar-chip ${p ? p.accentClass : 'p1'}" style="margin-right:6px;">${p ? p.shortLabel : 'Tài liệu nhóm'}</span>
+                    <code>${f.path}</code>
+                    <div style="font-size:13px; color:var(--text-secondary);">${formatRich(f.purpose)}</div>
+                  </div>
+                  ${f.pillar === 'docs'
+                    ? `<button type="button" class="btn btn-primary" data-jump-doc="${f.path}">Xem ở mục Tài liệu chung ↓</button>`
+                    : `<button type="button" class="btn btn-primary" data-jump-search-pillar="${f.pillar}" data-jump-file="${f.path}">Mở file ở ${p.shortLabel} →</button>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          ` : ''}
+        </div>
+      `;
+      workspaceMount.querySelectorAll('[data-jump-search-pillar]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stage2Search = '';
+          const pid = btn.dataset.jumpSearchPillar;
+          const fpath = btn.dataset.jumpFile;
+          const lid = btn.dataset.jumpLesson;
+          openPillarInStage2(pid, { filePath: fpath, scrollToWorkspace: false });
+          if (lid) {
+            setTimeout(() => {
+              const el = document.getElementById(lid);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+          } else if (fpath) {
+            setTimeout(() => {
+              const el = document.getElementById('s2-pillar-files-section');
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+          }
+        });
+      });
+      workspaceMount.querySelectorAll('[data-jump-doc]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stage2Search = '';
+          selectedDocPath = btn.dataset.jumpDoc;
+          renderStage2Workspace();
+          renderRepoDocsSection();
+          const el = document.getElementById('sec-s2-repo-docs');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+      renderMath(workspaceMount);
       return;
     }
 
-    if (conceptViewMode === 'compact') {
-      listMount.innerHTML = `
-        <div class="card" style="padding:12px 16px;">
-          <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">Nhấp vào bất kỳ dòng nào để mở xem giải thích dễ hiểu của khái niệm đó.</div>
-          <div class="table-wrap" style="margin:0;">
-            <table>
-              <thead><tr><th style="width:52px;">STT</th><th style="width:260px;">Khái niệm</th><th>Tóm tắt 1 câu</th><th style="width:165px;">Áp dụng bởi</th></tr></thead>
-              <tbody>
-                ${filtered.map((c) => {
-                  const isOpen = expandedCompactIds.has(c.id);
-                  return `
-                    <tr class="compact-row" data-compact-id="${c.id}">
-                      <td class="num-tabular">#${String(c.order).padStart(2, '0')}</td>
-                      <td><strong>${formatRich(c.title)}</strong></td>
-                      <td style="font-size:13px; color:var(--text-secondary);">${formatRich(c.oneLiner)}</td>
-                      <td><span class="m-chip m-${c.owner}"><span class="m-dot"></span>${c.ownerName.split('&')[0].trim()}</span></td>
-                    </tr>
-                    ${isOpen ? `
-                      <tr><td colspan="4" class="compact-expand-cell">
-                        <div class="layer-analogy"><span class="layer-title">Giải thích dễ hiểu cho người mới</span>${formatRich(c.beginner)}</div>
-                        <div class="layer-code"><span class="layer-title">File áp dụng trong nhóm</span>${formatRich(c.codeRef)}</div>
-                      </td></tr>
-                    ` : ''}
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+    // Active Pillar Full Workspace (Part A: Lessons + Part B: Files)
+    const pillarLessonsAll = lessons.filter((l) => l.pillar === curPillar.id);
+    const pillarLessons = pillarLessonsAll.filter((l) => matchesMember(l));
+
+    const pillarFilesAll = allFiles.filter((f) => f.pillar === curPillar.id);
+    const pillarFilesFiltered = forceShowAllPillarFiles
+      ? pillarFilesAll
+      : pillarFilesAll.filter((f) => matchesMember(f));
+    const displayFiles = pillarFilesFiltered;
+
+    if (displayFiles.length > 0 && !displayFiles.some((f) => f.path === selectedFileByPillar[curPillar.id])) {
+      selectedFileByPillar[curPillar.id] = displayFiles[0].path;
+    }
+    const activeFile = displayFiles.find((f) => f.path === selectedFileByPillar[curPillar.id]) || displayFiles[0];
+    const isPillarDone = completedPillars.has(curPillar.id);
+
+    const prevPillar = curIdx > 0 ? pillars[curIdx - 1] : null;
+    const nextPillar = curIdx < pillars.length - 1 ? pillars[curIdx + 1] : null;
+    const ownedFirstPillar = activeMember !== 'all'
+      ? ((window.APP_DATA.members.find((m) => m.id === activeMember) || {}).pillars || [])[0]
+      : null;
+
+    workspaceMount.innerHTML = `
+      <div class="pillar-banner ${curPillar.accentClass}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:4px;">
+              <span class="pillar-chip ${curPillar.accentClass}">${curPillar.shortLabel}</span>
+              <span style="font-size:12px; font-weight:700; color:var(--text-muted);">${curPillar.phaseLabel}</span>
+            </div>
+            <h3 style="margin:0 0 4px; font-size:20px;">${curPillar.title}</h3>
+            <div style="font-size:13px; color:var(--text-secondary);">Phụ trách chính: <strong>${curPillar.ownerLabel}</strong></div>
+          </div>
+          <button type="button" class="btn ${isPillarDone ? 'btn-accent' : 'btn-soft'}" id="toggle-pillar-done-btn">
+            ${isPillarDone ? `✓ Đã hiểu ${curPillar.shortLabel} (Bấm để bỏ)` : `✓ Đánh dấu đã hiểu ${curPillar.shortLabel}`}
+          </button>
+        </div>
+
+        <p style="margin:10px 0 0; font-size:14px;">${curPillar.simpleDesc}</p>
+
+        <div class="pillar-handoff-strip">
+          <div class="handoff-cell"><strong>Đầu vào:</strong><br>${curPillar.inputPlain}</div>
+          <div class="handoff-cell"><strong>Xử lý chính:</strong><br>${curPillar.processPlain}</div>
+          <div class="handoff-cell"><strong>Bàn giao tiếp:</strong><br>${curPillar.outputPlain}</div>
+        </div>
+      </div>
+
+      <div class="pillar-subhead">
+        <h3>Phần A — Kiến thức cốt lõi của ${curPillar.shortLabel} (${pillarLessons.length} bài dễ hiểu)</h3>
+        <span style="font-size:12.5px; color:var(--text-muted);">Chưa đưa công thức Toán nặng — muốn xem sâu chỉ cần bấm sang Giai đoạn 3</span>
+      </div>
+
+      ${pillarLessons.length === 0 ? `
+        <div class="card">
+          <p style="margin:0 0 10px;">Thành viên <strong>${(MEMBER_META[activeMember] || {}).name || activeMember}</strong> không phụ trách chính bài học nào trong <strong>${curPillar.shortLabel}</strong>.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${ownedFirstPillar ? `<button type="button" class="btn btn-primary" id="jump-member-pillar-btn">Chuyển sang ${getPillarById(ownedFirstPillar).shortLabel} (Phần của bạn này) →</button>` : ''}
+            <button type="button" class="btn" id="reset-member-from-pillar-btn">Xem tất cả bài của cả nhóm</button>
           </div>
         </div>
-      `;
-      listMount.querySelectorAll('[data-compact-id]').forEach((row) => {
-        row.addEventListener('click', () => {
-          const id = row.dataset.compactId;
-          if (expandedCompactIds.has(id)) expandedCompactIds.delete(id);
-          else expandedCompactIds.add(id);
-          renderConcepts();
-        });
-      });
-    } else {
-      listMount.innerHTML = filtered.map((c) => {
-        const deepOpen = expandedDeepInStage2.has(c.id);
+      ` : pillarLessons.map((l) => {
+        const probeOpen = expandedLessonProbes.has(l.id);
         return `
-          <article class="concept-card" id="concept-${c.id}">
+          <article class="concept-card" id="${l.id}">
             <div class="concept-head">
               <div>
-                <span class="concept-num">#${String(c.order).padStart(2, '0')}</span>
-                <h3>${formatRich(c.title)}</h3>
+                <span class="concept-num">${l.stepLabel}</span>
+                <h3>${formatRich(l.title)}</h3>
               </div>
-              <span class="m-chip m-${c.owner}"><span class="m-dot"></span>${c.ownerName}</span>
+              <span class="m-chip m-${l.owner}"><span class="m-dot"></span>${l.ownerName}</span>
             </div>
 
-            <div class="concept-oneliner">Tóm tắt 1 câu: ${formatRich(c.oneLiner)}</div>
+            <div class="concept-oneliner">Tóm tắt 1 câu: ${formatRich(l.oneLiner)}</div>
 
             <div class="layer-analogy">
-              <span class="layer-title">Giải thích dễ hiểu (Không Toán nặng)</span>
-              <div>${formatRich(c.beginner)}</div>
+              <span class="layer-title">Giải thích dễ hiểu cho người mới</span>
+              <div>${formatRich(l.beginner)}</div>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
-              <span style="font-size:12.5px; color:var(--text-secondary);"><strong>Áp dụng tại:</strong> ${formatRich(c.codeRef)}</span>
-              <button type="button" class="btn btn-soft" data-toggle-s2-deep="${c.id}" style="height:30px; font-size:12px; padding:0 10px;">
-                ${deepOpen ? 'Thu gọn phần Giai đoạn 3 ▲' : 'Xem mở rộng Bản chất Toán & Câu hỏi thầy (Giai đoạn 3) ▾'}
-              </button>
+              <span style="font-size:12.5px; color:var(--text-secondary);"><strong>File liên quan:</strong> <code>${l.codeRef}</code></span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-soft" data-toggle-probe="${l.id}" style="height:31px; font-size:12px; padding:0 10px;">
+                  ${probeOpen ? 'Ẩn câu thầy hay xoáy ▲' : 'Xem câu thầy hay xoáy ▾'}
+                </button>
+                <button type="button" class="btn btn-soft" data-jump-deep="${l.deepTopicId}" data-jump-deep-pillar="${l.pillar}" style="height:31px; font-size:12px; padding:0 10px;">
+                  Đào sâu Toán ở GĐ3 →
+                </button>
+              </div>
             </div>
 
-            <div class="concept-deep-drawer ${deepOpen ? '' : 'hidden'}" id="s2-deep-${c.id}">
-              <div class="layer-deep" style="margin-top:10px;">
-                <span class="layer-title">Mở rộng Giai đoạn 3 — Bản chất Toán học &amp; Thuật toán</span>
-                <div>${formatRich(c.deep)}</div>
-              </div>
-              <div class="layer-probe">
-                <span class="layer-title">Câu thầy hay xoáy</span>
-                <div>${formatRich(c.probe)}</div>
+            <div class="concept-deep-drawer ${probeOpen ? '' : 'hidden'}">
+              <div class="layer-probe" style="margin-top:10px;">
+                <span class="layer-title">Câu thầy có thể hỏi ngay về bài này</span>
+                <div>${formatRich(l.probe)}</div>
               </div>
             </div>
           </article>
         `;
-      }).join('');
+      }).join('')}
 
-      listMount.querySelectorAll('[data-toggle-s2-deep]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.toggleS2Deep;
-          if (expandedDeepInStage2.has(id)) expandedDeepInStage2.delete(id);
-          else expandedDeepInStage2.add(id);
-          renderConcepts();
-        });
-      });
-    }
+      <div class="pillar-subhead" id="s2-pillar-files-section">
+        <h3>Phần B — Các file code thật thuộc ${curPillar.shortLabel} (${displayFiles.length}/${pillarFilesAll.length} file)</h3>
+        ${activeMember !== 'all' && pillarFilesFiltered.length < pillarFilesAll.length ? `
+          <button type="button" class="btn btn-soft" id="toggle-all-pillar-files-btn" style="height:30px; font-size:12px; padding:0 10px;">
+            ${forceShowAllPillarFiles ? `Chỉ hiện file của ${(MEMBER_META[activeMember] || {}).name}` : `Hiện đủ cả ${pillarFilesAll.length} file của ${curPillar.shortLabel}`}
+          </button>
+        ` : `<span style="font-size:12.5px; color:var(--text-muted);">Học xong Phần A là xem code Phần B ngay bên dưới</span>`}
+      </div>
 
-    renderMath(listMount);
-  }
-
-  function fileLabel(rawPath) {
-    if (rawPath.includes('&')) {
-      return rawPath
-        .split('&')
-        .map((part) => {
-          const clean = part.trim().replace(/\/+$/, '');
-          const seg = clean.split('/').pop();
-          return part.trim().endsWith('/') ? `${seg}/` : seg;
-        })
-        .join(' & ');
-    }
-    const clean = rawPath.replace(/\/+$/, '');
-    return clean.split('/').pop() || rawPath;
-  }
-
-  function renderFiles() {
-    const mount = document.getElementById('files-mount');
-    const groups = window.APP_DATA.fileGroups;
-
-    let flatFiles = [];
-    groups.forEach((g) => g.files.forEach((f) => flatFiles.push(f)));
-    const qFile = fileTreeFilter.trim().toLowerCase();
-    const visibleFiles = flatFiles.filter((f) => matchesMember(f.owner) && (!qFile || `${f.path} ${f.purpose}`.toLowerCase().includes(qFile)));
-    if (visibleFiles.length > 0 && !visibleFiles.some((f) => f.path === selectedFilePath)) {
-      selectedFilePath = visibleFiles[0].path;
-    }
-    const activeFile = flatFiles.find((f) => f.path === selectedFilePath) || flatFiles[0];
-
-    mount.innerHTML = `
-      <div class="ide-layout">
-        <div class="ide-tree">
-          <div style="font-weight:700; font-size:13.5px; margin-bottom:8px;">Cây thư mục <code>ban_nhom_github</code></div>
-          <input id="ide-file-filter" class="inline-search-input" style="width:100%; min-width:0; margin-bottom:8px;" type="text"
-                 value="${fileTreeFilter.replace(/"/g, '&quot;')}" placeholder="Tìm tên file..." />
-          ${groups.map((g) => {
-            const gFiles = g.files.filter((f) => matchesMember(f.owner) && (!qFile || `${f.path} ${f.purpose}`.toLowerCase().includes(qFile)));
-            if (gFiles.length === 0) return '';
-            return `
-              <div class="tree-group-title">${g.groupName}</div>
-              ${gFiles.map((f) => `
-                <button type="button" class="tree-file-btn ${f.path === activeFile.path ? 'active' : ''}" data-file-path="${f.path}">
-                  <span class="m-dot" style="background:var(--m-${f.owner});"></span>
-                  ${SVG_FILE_ICON}
-                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fileLabel(f.path)}</span>
-                </button>
-              `).join('')}
-            `;
-          }).join('')}
+      ${displayFiles.length === 0 ? `
+        <div class="card">
+          <p style="margin:0 0 10px;">Bạn đang lọc theo <strong>${(MEMBER_META[activeMember] || {}).name || activeMember}</strong> nên các file của người khác trong ${curPillar.shortLabel} đang tạm ẩn.</p>
+          <button type="button" class="btn btn-primary" id="show-all-pillar-files-btn">Hiện tất cả ${pillarFilesAll.length} file của ${curPillar.shortLabel}</button>
         </div>
-
-        <div class="ide-detail">
-          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--hairline); margin-bottom:12px;">
-            <code style="font-size:14px; font-weight:700;">${activeFile.path}</code>
-            <span class="m-chip m-${activeFile.owner}"><span class="m-dot"></span>Phụ trách: ${activeFile.ownerName}</span>
+      ` : `
+        <div class="ide-layout">
+          <div class="ide-tree" style="position:static; max-height:540px;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:8px;">File thuộc ${curPillar.shortLabel}</div>
+            ${displayFiles.map((f) => `
+              <button type="button" class="tree-file-btn ${f.path === activeFile.path ? 'active' : ''}" data-pillar-file="${f.path}">
+                <span class="m-dot" style="background:var(--m-${f.owner});"></span>
+                ${SVG_FILE_ICON}
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fileLabel(f.path)}</span>
+              </button>
+            `).join('')}
           </div>
 
-          <div class="layer-code">
-            <span class="layer-title">Vai trò &amp; Mục đích file này</span>
-            <div>${formatRich(activeFile.purpose)}</div>
-          </div>
+          ${renderSingleFileDetailHTML(activeFile, 'pillar')}
+        </div>
+      `}
 
-          <div class="layer-analogy">
-            <span class="layer-title">Luồng dữ liệu (Nhận vào $\\rightarrow$ Trả ra)</span>
-            <div>${formatRich(activeFile.io)}</div>
-          </div>
-
-          <div style="margin:12px 0;">
-            <strong style="font-size:13.5px; display:block; margin-bottom:4px;">Các Class / Hàm chính bên trong:</strong>
-            <ul style="margin:0; padding-left:18px; font-size:13.5px;">
-              ${activeFile.functions.map((fn) => `<li style="margin-bottom:4px;">${formatRich(fn)}</li>`).join('')}
-            </ul>
-          </div>
-
-          <div class="layer-deep">
-            <span class="layer-title">Quy tắc đặc biệt &amp; Lý do thiết kế</span>
-            <div>${formatRich(activeFile.rules)}</div>
-          </div>
-
-          ${activeFile.codeSnippet ? `
-            <div class="code-block-header">
-              <span>Đoạn mã nguồn Python thực tế trong <code>${fileLabel(activeFile.path)}</code></span>
-              <button type="button" class="btn" id="copy-snippet-btn" style="height:28px; font-size:12px; padding:0 10px;">Sao chép</button>
-            </div>
-            <pre id="ide-code-pre"></pre>
-          ` : ''}
-
-          <div class="layer-probe">
-            <span class="layer-title">Câu hỏi vấn đáp riêng về file này</span>
-            <div>${formatRich(activeFile.vivaQ)}</div>
-          </div>
+      <div class="pillar-footer-nav">
+        <div>
+          ${prevPillar
+            ? `<button type="button" class="btn" id="prev-pillar-btn">← Quay về ${prevPillar.shortLabel}</button>`
+            : `<button type="button" class="btn" id="back-stage1-footer-btn">← Về lại Giai đoạn 1</button>`}
+        </div>
+        <button type="button" class="btn ${isPillarDone ? 'btn-accent' : 'btn-soft'}" id="toggle-pillar-done-footer-btn">
+          ${isPillarDone ? `✓ Đã hiểu ${curPillar.shortLabel}` : `✓ Đánh dấu đã hiểu ${curPillar.shortLabel}`}
+        </button>
+        <div>
+          ${nextPillar
+            ? `<button type="button" class="btn btn-primary" id="next-pillar-btn">Sang ${nextPillar.shortLabel}: ${nextPillar.title.replace(/^Mảng \d+\s*[·-]\s*/i, '')} →</button>`
+            : `<button type="button" class="btn btn-stage-3" id="finish-to-stage3-btn">Sang Giai đoạn 3: Đào sâu &amp; Vấn đáp →</button>`}
         </div>
       </div>
     `;
 
-    const pre = mount.querySelector('#ide-code-pre');
-    if (pre && activeFile.codeSnippet) pre.textContent = activeFile.codeSnippet;
-
-    const copyBtn = mount.querySelector('#copy-snippet-btn');
-    if (copyBtn && activeFile.codeSnippet) {
+    // Code snippet bindings
+    const pre = workspaceMount.querySelector('#pillar-code-pre');
+    if (pre && activeFile && activeFile.codeSnippet) pre.textContent = activeFile.codeSnippet;
+    const copyBtn = workspaceMount.querySelector('#pillar-copy-snippet-btn');
+    if (copyBtn && activeFile && activeFile.codeSnippet) {
       copyBtn.addEventListener('click', () => {
         if (navigator.clipboard) navigator.clipboard.writeText(activeFile.codeSnippet);
         copyBtn.textContent = 'Đã chép';
@@ -611,71 +730,365 @@
       });
     }
 
-    const filterInput = mount.querySelector('#ide-file-filter');
-    filterInput.addEventListener('input', (e) => {
-      fileTreeFilter = e.target.value;
-      const caret = e.target.selectionStart;
-      renderFiles();
-      const nf = document.getElementById('ide-file-filter');
-      if (nf) { nf.focus(); nf.setSelectionRange(caret, caret); }
-    });
+    // Event bindings inside Pillar workspace
+    const toggleDone = () => {
+      if (completedPillars.has(curPillar.id)) completedPillars.delete(curPillar.id);
+      else completedPillars.add(curPillar.id);
+      saveCompletedPillars();
+      renderStage2Workspace();
+    };
+    const doneTop = workspaceMount.querySelector('#toggle-pillar-done-btn');
+    const doneBot = workspaceMount.querySelector('#toggle-pillar-done-footer-btn');
+    if (doneTop) doneTop.addEventListener('click', toggleDone);
+    if (doneBot) doneBot.addEventListener('click', toggleDone);
 
-    mount.querySelectorAll('[data-file-path]').forEach((btn) => {
+    workspaceMount.querySelectorAll('[data-toggle-probe]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedFilePath = btn.dataset.filePath;
-        renderFiles();
+        const lid = btn.dataset.toggleProbe;
+        if (expandedLessonProbes.has(lid)) expandedLessonProbes.delete(lid);
+        else expandedLessonProbes.add(lid);
+        renderStage2Workspace();
       });
     });
+
+    workspaceMount.querySelectorAll('[data-jump-deep]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeDeepPillar = btn.dataset.jumpDeepPillar || 'all';
+        renderStage3DeepTopics();
+        goToStage('3', 'sec-s3-deep');
+        const tid = btn.dataset.jumpDeep;
+        setTimeout(() => {
+          const el = document.getElementById(`deep-${tid}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 90);
+      });
+    });
+
+    workspaceMount.querySelectorAll('[data-pillar-file]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedFileByPillar[curPillar.id] = btn.dataset.pillarFile;
+        renderStage2Workspace();
+      });
+    });
+
+    const toggleFilesBtn = workspaceMount.querySelector('#toggle-all-pillar-files-btn');
+    if (toggleFilesBtn) {
+      toggleFilesBtn.addEventListener('click', () => {
+        forceShowAllPillarFiles = !forceShowAllPillarFiles;
+        renderStage2Workspace();
+      });
+    }
+    const showAllFilesBtn = workspaceMount.querySelector('#show-all-pillar-files-btn');
+    if (showAllFilesBtn) {
+      showAllFilesBtn.addEventListener('click', () => {
+        forceShowAllPillarFiles = true;
+        renderStage2Workspace();
+      });
+    }
+
+    const jumpMemberPillarBtn = workspaceMount.querySelector('#jump-member-pillar-btn');
+    if (jumpMemberPillarBtn && ownedFirstPillar) {
+      jumpMemberPillarBtn.addEventListener('click', () => openPillarInStage2(ownedFirstPillar, { scrollToWorkspace: true }));
+    }
+    const resetMemberPillarBtn = workspaceMount.querySelector('#reset-member-from-pillar-btn');
+    if (resetMemberPillarBtn) {
+      resetMemberPillarBtn.addEventListener('click', () => setActiveMember('all'));
+    }
+
+    const prevBtn = workspaceMount.querySelector('#prev-pillar-btn');
+    if (prevBtn && prevPillar) {
+      prevBtn.addEventListener('click', () => openPillarInStage2(prevPillar.id, { fromStage1: cameFromStage1, scrollToWorkspace: true }));
+    }
+    const backS1Btn = workspaceMount.querySelector('#back-stage1-footer-btn');
+    if (backS1Btn) {
+      backS1Btn.addEventListener('click', () => goToStage('1', 'sec-s1-flow'));
+    }
+    const nextBtn = workspaceMount.querySelector('#next-pillar-btn');
+    if (nextBtn && nextPillar) {
+      nextBtn.addEventListener('click', () => openPillarInStage2(nextPillar.id, { fromStage1: cameFromStage1, scrollToWorkspace: true }));
+    }
+    const toStage3Btn = workspaceMount.querySelector('#finish-to-stage3-btn');
+    if (toStage3Btn) {
+      toStage3Btn.addEventListener('click', () => goToStage('3', 'sec-s3-deep'));
+    }
+
+    renderMath(workspaceMount);
+  }
+
+  function renderSingleFileDetailHTML(file, idPrefix) {
+    if (!file) return '';
+    return `
+      <div class="ide-detail">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--hairline); margin-bottom:12px;">
+          <code style="font-size:13.5px; font-weight:700;">${file.path}</code>
+          <span class="m-chip m-${file.owner}"><span class="m-dot"></span>Phụ trách: ${file.ownerName}</span>
+        </div>
+
+        <div class="layer-code">
+          <span class="layer-title">Vai trò &amp; Mục đích file này</span>
+          <div>${formatRich(file.purpose)}</div>
+        </div>
+
+        <div class="layer-analogy">
+          <span class="layer-title">Luồng dữ liệu (Nhận vào $\\rightarrow$ Trả ra)</span>
+          <div>${formatRich(file.io)}</div>
+        </div>
+
+        <div style="margin:12px 0;">
+          <strong style="font-size:13.5px; display:block; margin-bottom:4px;">Các Class / Hàm chính bên trong:</strong>
+          <ul style="margin:0; padding-left:18px; font-size:13.5px;">
+            ${file.functions.map((fn) => `<li style="margin-bottom:4px;">${formatRich(fn)}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="layer-deep">
+          <span class="layer-title">Quy tắc đặc biệt &amp; Lý do thiết kế</span>
+          <div>${formatRich(file.rules)}</div>
+        </div>
+
+        ${file.codeSnippet ? `
+          <div class="code-block-header">
+            <span>Đoạn mã nguồn Python thực tế trong <code>${fileLabel(file.path)}</code></span>
+            <button type="button" class="btn" id="${idPrefix}-copy-snippet-btn" style="height:28px; font-size:12px; padding:0 10px;">Sao chép</button>
+          </div>
+          <pre id="${idPrefix}-code-pre"></pre>
+        ` : ''}
+
+        <div class="layer-probe">
+          <span class="layer-title">Câu hỏi vấn đáp riêng về file này</span>
+          <div>${formatRich(file.vivaQ)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRepoDocsSection() {
+    const mount = document.getElementById('s2-repo-docs-mount');
+    if (!mount) return;
+
+    const groups = window.APP_DATA.fileGroups || [];
+    const allFiles = getFlatFiles();
+    const docFiles = allFiles.filter((f) => f.pillar === 'docs');
+    if (docFiles.length > 0 && !docFiles.some((f) => f.path === selectedDocPath)) {
+      selectedDocPath = docFiles[0].path;
+    }
+    const activeDoc = docFiles.find((f) => f.path === selectedDocPath) || docFiles[0];
+
+    const qAll = allFilesTreeFilter.trim().toLowerCase();
+    const filteredAll = allFiles.filter((f) => matchesMember(f) && (!qAll || `${f.path} ${f.purpose}`.toLowerCase().includes(qAll)));
+    if (filteredAll.length > 0 && !filteredAll.some((f) => f.path === allFilesSelectedPath)) {
+      allFilesSelectedPath = filteredAll[0].path;
+    }
+    const activeAllFile = filteredAll.find((f) => f.path === allFilesSelectedPath) || allFiles[0];
+
+    mount.innerHTML = `
+      <div class="card">
+        <h3>4 nhóm tài liệu chung &amp; Quy chuẩn nộp bài của cả nhóm aespa</h3>
+        <div class="ide-layout" style="margin-top:12px;">
+          <div class="ide-tree" style="position:static; max-height:420px;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Tài liệu thư mục gốc</div>
+            ${docFiles.map((f) => `
+              <button type="button" class="tree-file-btn ${f.path === activeDoc.path ? 'active' : ''}" data-doc-file="${f.path}">
+                <span class="m-dot" style="background:var(--m-${f.owner});"></span>
+                ${SVG_FILE_ICON}
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fileLabel(f.path)}</span>
+              </button>
+            `).join('')}
+          </div>
+          ${renderSingleFileDetailHTML(activeDoc, 'doc')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 style="margin:0 0 4px;">Tra cứu nhanh toàn cảnh cây 32 file trong GitHub</h3>
+            <p style="margin:0; font-size:13px; color:var(--text-muted);">Bình thường chỉ cần học file gắn ngay trong từng Mảng 1 → 6; mở bảng này khi muốn dò toàn bộ cấu trúc thư mục repo.</p>
+          </div>
+          <button type="button" class="btn btn-soft" id="toggle-all-files-drawer-btn">
+            ${showAllFilesDrawer ? 'Thu gọn cây 32 file ▲' : 'Mở tra cứu cây 32 file ▾'}
+          </button>
+        </div>
+
+        ${showAllFilesDrawer ? `
+          <div class="ide-layout" style="margin-top:14px;">
+            <div class="ide-tree" style="position:static; max-height:600px;">
+              <input id="all-files-filter-input" class="inline-search-input" style="width:100%; min-width:0; margin-bottom:8px;" type="text"
+                     value="${allFilesTreeFilter.replace(/"/g, '&quot;')}" placeholder="Tìm tên file trong 32 mục..." />
+              ${groups.map((g) => {
+                const gFiles = g.files.filter((f) => matchesMember(f) && (!qAll || `${f.path} ${f.purpose}`.toLowerCase().includes(qAll)));
+                if (gFiles.length === 0) return '';
+                return `
+                  <div class="tree-group-title">${g.groupName}</div>
+                  ${gFiles.map((f) => `
+                    <button type="button" class="tree-file-btn ${f.path === activeAllFile.path ? 'active' : ''}" data-all-file-path="${f.path}">
+                      <span class="m-dot" style="background:var(--m-${f.owner});"></span>
+                      ${SVG_FILE_ICON}
+                      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fileLabel(f.path)}</span>
+                    </button>
+                  `).join('')}
+                `;
+              }).join('')}
+            </div>
+            ${renderSingleFileDetailHTML(activeAllFile, 'allfiles')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    const docPre = mount.querySelector('#doc-code-pre');
+    if (docPre && activeDoc && activeDoc.codeSnippet) docPre.textContent = activeDoc.codeSnippet;
+    const docCopy = mount.querySelector('#doc-copy-snippet-btn');
+    if (docCopy && activeDoc && activeDoc.codeSnippet) {
+      docCopy.addEventListener('click', () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(activeDoc.codeSnippet);
+        docCopy.textContent = 'Đã chép';
+        setTimeout(() => { docCopy.textContent = 'Sao chép'; }, 1400);
+      });
+    }
+
+    mount.querySelectorAll('[data-doc-file]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedDocPath = btn.dataset.docFile;
+        renderRepoDocsSection();
+      });
+    });
+
+    const toggleDrawerBtn = mount.querySelector('#toggle-all-files-drawer-btn');
+    if (toggleDrawerBtn) {
+      toggleDrawerBtn.addEventListener('click', () => {
+        showAllFilesDrawer = !showAllFilesDrawer;
+        renderRepoDocsSection();
+      });
+    }
+
+    if (showAllFilesDrawer) {
+      const allPre = mount.querySelector('#allfiles-code-pre');
+      if (allPre && activeAllFile && activeAllFile.codeSnippet) allPre.textContent = activeAllFile.codeSnippet;
+      const allCopy = mount.querySelector('#allfiles-copy-snippet-btn');
+      if (allCopy && activeAllFile && activeAllFile.codeSnippet) {
+        allCopy.addEventListener('click', () => {
+          if (navigator.clipboard) navigator.clipboard.writeText(activeAllFile.codeSnippet);
+          allCopy.textContent = 'Đã chép';
+          setTimeout(() => { allCopy.textContent = 'Sao chép'; }, 1400);
+        });
+      }
+      const filterInput = mount.querySelector('#all-files-filter-input');
+      if (filterInput) {
+        filterInput.addEventListener('input', (e) => {
+          allFilesTreeFilter = e.target.value;
+          const caret = e.target.selectionStart;
+          renderRepoDocsSection();
+          const nf = document.getElementById('all-files-filter-input');
+          if (nf) { nf.focus(); nf.setSelectionRange(caret, caret); }
+        });
+      }
+      mount.querySelectorAll('[data-all-file-path]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          allFilesSelectedPath = btn.dataset.allFilePath;
+          renderRepoDocsSection();
+        });
+      });
+    }
+
     renderMath(mount);
   }
 
-  // ==================== GIAI ĐOẠN 3: MỞ RỘNG BẢN CHẤT TOÁN/CODE + DỮ LIỆU + VẤN ĐÁP ====================
-  function renderStage3DeepConcepts() {
+  // ==================== GIAI ĐOẠN 3: ĐÀO SÂU TOÁN/BẢN CHẤT TRƯỚC -> 3 LABS SAU + DỮ LIỆU + VẤN ĐÁP ====================
+  function renderStage3DeepTopics() {
     const mount = document.getElementById('s3-deep-concepts-mount');
-    const filtered = window.APP_DATA.concepts.filter((c) => {
-      const okStage = activeDeepStageFilter === 'all' || c.stage === activeDeepStageFilter;
-      return okStage && matchesMember(c.owner);
+    const topics = window.APP_DATA.stage3DeepTopics || [];
+    const pillars = window.APP_DATA.pillars || [];
+
+    const tabs = [
+      { id: 'all', label: `Tất cả (${topics.length} chuyên đề)` },
+      ...pillars.map((p) => {
+        const cnt = topics.filter((t) => t.pillar === p.id).length;
+        return { id: p.id, label: `${p.shortLabel} (${cnt})` };
+      })
+    ];
+
+    const filtered = topics.filter((t) => {
+      const okPillar = activeDeepPillar === 'all' || t.pillar === activeDeepPillar;
+      return okPillar && matchesMember(t);
     });
 
     mount.innerHTML = `
       <div class="card">
-        <h3>Mở rộng chiều sâu từ Giai đoạn 2: Toàn bộ Công thức Toán học &amp; Cơ chế Kỹ thuật</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <h3 style="margin:0;">12 Chuyên đề đào sâu Bản chất Toán học &amp; Thuật toán (Theo đúng 6 Mảng)</h3>
+          <span style="font-size:12.5px; color:var(--text-muted);">Đọc lý thuyết trước rồi xuống kéo thử 3 Lab bên dưới</span>
+        </div>
         <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
-          Ở Giai đoạn 2 bạn đã nắm khái niệm dễ hiểu; dưới đây là phần <strong>nâng cấp sâu bản chất Toán + Code thật</strong> của các khái niệm đó để bảo vệ trước thầy kỹ tính.
+          Phần nâng cấp từ Giai đoạn 2 dành cho lúc thầy hỏi xoáy vào công thức, cấu trúc dữ liệu, độ phức tạp thuật toán và lý do thiết kế.
         </p>
+
         <div class="filter-bar" id="s3-deep-tabs">
-          ${window.APP_DATA.conceptStages.map((s) => `
-            <button type="button" class="tab-btn ${activeDeepStageFilter === s.id ? 'active' : ''}" data-s3-stage="${s.id}">${s.label}</button>
+          ${tabs.map((tb) => `
+            <button type="button" class="tab-btn ${activeDeepPillar === tb.id ? 'active' : ''}" data-s3-pillar="${tb.id}">${tb.label}</button>
           `).join('')}
         </div>
 
-        <div class="grid-2">
-          ${filtered.map((c) => `
-            <div class="card" style="margin:0; border-top:3px solid var(--s3);">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
-                <strong style="font-size:14.5px;">#${String(c.order).padStart(2, '0')} · ${formatRich(c.title)}</strong>
-                <span class="m-chip m-${c.owner}"><span class="m-dot"></span>${c.ownerName.split('&')[0].trim()}</span>
-              </div>
-              <div class="layer-deep" style="margin:6px 0;">
-                <span class="layer-title">Bản chất Toán học &amp; Thuật toán</span>
-                <div style="font-size:13px;">${formatRich(c.deep)}</div>
-              </div>
-              <div class="layer-probe" style="margin:6px 0 0;">
-                <span class="layer-title">Câu thầy hay xoáy</span>
-                <div style="font-size:13px;">${formatRich(c.probe)}</div>
-              </div>
+        ${filtered.length === 0 ? `
+          <div class="layer-probe">
+            <span class="layer-title">Không có chuyên đề nào khớp bộ lọc</span>
+            <p style="margin:4px 0 10px; font-size:13.5px;">Thành viên đang chọn không phụ trách chuyên đề Toán sâu nào ở Mảng này.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="s3-reset-pillar-btn">Xem tất cả 6 Mảng của thành viên này</button>
+              <button type="button" class="btn" id="s3-reset-member-btn">Xem lại cả 12 chuyên đề</button>
             </div>
-          `).join('')}
-        </div>
+          </div>
+        ` : `
+          <div class="grid-2">
+            ${filtered.map((t) => {
+              const p = getPillarById(t.pillar);
+              return `
+                <article class="card" id="deep-${t.id}" style="margin:0; border-top:3px solid var(--${p.accentClass});">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <span class="pillar-chip ${p.accentClass}">${p.shortLabel}</span>
+                    <span class="m-chip m-${t.owner}"><span class="m-dot"></span>${t.ownerName}</span>
+                  </div>
+                  <h4 style="font-size:15.5px; margin:0 0 8px;">${formatRich(t.title)}</h4>
+                  <div style="font-size:13px; color:var(--text-secondary); margin-bottom:8px;"><strong>Vì sao thầy hay hỏi:</strong> ${formatRich(t.whyMatters)}</div>
+                  <div class="layer-deep" style="margin:6px 0;">
+                    <span class="layer-title">Công thức &amp; Cơ chế bên trong</span>
+                    <div style="font-size:13px;">${formatRich(t.deep)}</div>
+                  </div>
+                  <div class="layer-probe" style="margin:6px 0;">
+                    <span class="layer-title">Câu thầy hay xoáy</span>
+                    <div style="font-size:13px;">${formatRich(t.probe)}</div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; font-size:12.5px; color:var(--text-muted);">
+                    <span>Đối chiếu: ${formatRich(t.codeRef)}</span>
+                    ${t.labId ? `<button type="button" class="btn btn-soft" data-jump-lab="${t.labId}" style="height:28px; font-size:12px; padding:0 10px;">Thực hành Lab bên dưới ↓</button>` : ''}
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
       </div>
     `;
 
-    mount.querySelectorAll('[data-s3-stage]').forEach((btn) => {
+    mount.querySelectorAll('[data-s3-pillar]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeDeepStageFilter = btn.dataset.s3Stage;
-        renderStage3DeepConcepts();
+        activeDeepPillar = btn.dataset.s3Pillar;
+        renderStage3DeepTopics();
       });
     });
+
+    mount.querySelectorAll('[data-jump-lab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const el = document.getElementById(btn.dataset.jumpLab);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+
+    const resetP = mount.querySelector('#s3-reset-pillar-btn');
+    if (resetP) resetP.addEventListener('click', () => { activeDeepPillar = 'all'; renderStage3DeepTopics(); });
+    const resetM = mount.querySelector('#s3-reset-member-btn');
+    if (resetM) resetM.addEventListener('click', () => { activeDeepPillar = 'all'; setActiveMember('all'); });
+
     renderMath(mount);
   }
 
@@ -689,7 +1102,7 @@
     mount.innerHTML = `
       <div class="grid-2">
         <div class="card">
-          <h3>Phân bố 1.691 địa điểm theo 12 quận nội thành</h3>
+          <h3>Phân bố 1.691 địa điểm theo 12 quận nội thành (Mảng 1)</h3>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Quận nội thành</th><th>Số lượng</th><th>Tỷ lệ trực quan</th></tr></thead>
@@ -739,7 +1152,7 @@
       </div>
 
       <div class="card">
-        <h3>Kết quả kiểm thử 7 nhóm (Trước: 175 ca · 22 lỗi $\\rightarrow$ Sau: 187 ca · 0 lỗi)</h3>
+        <h3>Kết quả kiểm thử 7 nhóm (Mảng 6 · Trước: 175 ca, 22 lỗi $\\rightarrow$ Sau: 187 ca, 0 lỗi)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Nhóm kiểm thử</th><th>Trước (175 ca)</th><th>Sau cải tiến (187 ca)</th><th>Ghi chú sửa lỗi gốc</th></tr></thead>
@@ -776,7 +1189,7 @@
           </table>
         </div>
         <details style="margin-top:12px;">
-          <summary style="cursor:pointer; font-weight:700; color:var(--primary-ink);">Bấm mở xem chi tiết Schema 14 trường, 13 Metadata ChromaDB &amp; 10 REST API</summary>
+          <summary style="cursor:pointer; font-weight:700; color:var(--primary-ink);">Bấm mở xem chi tiết Schema 14 trường (Mảng 1), 13 Metadata ChromaDB (Mảng 2) &amp; 10 API (Mảng 3)</summary>
           <div class="grid-2" style="margin-top:12px;">
             <div>
               <h4>13 Metadata ChromaDB</h4>
@@ -818,16 +1231,34 @@
 
     const filtered = window.APP_DATA.vivaQuestions.filter((q) => {
       const okCat = activeVivaCategory === 'all' || q.category === activeVivaCategory;
-      const okMember = matchesMember(q.owner);
-      return okCat && okMember;
+      return okCat && matchesMember(q);
     });
+
+    if (filtered.length === 0) {
+      listMount.innerHTML = `
+        <div class="card">
+          <p style="margin:0 0 10px;">Không có câu hỏi vấn đáp nào ở Mảng đang chọn cho thành viên <strong>${(MEMBER_META[activeMember] || {}).name || activeMember}</strong>.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="viva-reset-cat-btn">Xem tất cả câu của thành viên này</button>
+            <button type="button" class="btn" id="viva-reset-all-btn">Xem đủ 28 câu cả nhóm</button>
+          </div>
+        </div>
+      `;
+      const rc = listMount.querySelector('#viva-reset-cat-btn');
+      const ra = listMount.querySelector('#viva-reset-all-btn');
+      if (rc) rc.addEventListener('click', () => { activeVivaCategory = 'all'; renderViva(); });
+      if (ra) ra.addEventListener('click', () => { activeVivaCategory = 'all'; setActiveMember('all'); });
+      return;
+    }
 
     listMount.innerHTML = filtered.map((q, idx) => {
       const mastered = window.VivaTrainer.isMastered(q.id);
+      const pTag = /^m[1-6]$/.test(q.category) ? getPillarById(q.category) : null;
       return `
         <article class="viva-card" id="viva-${q.id}">
           <div class="viva-head">
             <div class="viva-badges">
+              ${pTag ? `<span class="pillar-chip ${pTag.accentClass}">${pTag.shortLabel}</span>` : `<span class="pillar-chip p5">Mở rộng</span>`}
               <span class="lvl-badge ${q.level === 'basic' ? 'lvl-basic' : q.level === 'trap' ? 'lvl-trap' : 'lvl-deep'}">${q.levelLabel}</span>
               <span class="m-chip m-${q.owner}"><span class="m-dot"></span>${q.ownerName}</span>
             </div>
@@ -876,33 +1307,30 @@
     const mount = document.getElementById('s3-cheatsheet-mount');
     mount.innerHTML = `
       <div class="cheatsheet-panel">
-        <h3 style="margin:0;">Tờ phao tóm tắt 1 trang trước giờ bảo vệ (One-Page Viva Cheat Sheet)</h3>
+        <h3 style="margin:0;">Tờ phao tổng hợp 1 trang &amp; Checklist 6 Mảng trước giờ bảo vệ (07/12/2026 · Phòng 508-T5)</h3>
         <div class="cheatsheet-grid">
           <div class="cheatsheet-col">
-            <h4>Con số bắt buộc nhớ</h4>
+            <h4>Mảng 1 &amp; Mảng 2 (Kho dữ liệu)</h4>
             <ul>
-              <li>Dữ liệu: <code>1.375 + 317 = 1.692</code> thô $\\rightarrow$ khử 1 trùng = <strong>1.691 địa điểm</strong> (14 trường, 12 quận, 7 mã).</li>
-              <li>Chất lượng: <strong>17 xung đột</strong> thể loại (sửa ở <code>normalized_category_code</code>), <strong>100%</strong> <code>coordinates_verified=False</code>.</li>
-              <li>Vector &amp; LLM: <code>384</code> chiều $L_2$-norm, truy xuất <code>k=50</code> $\\rightarrow$ top <code>5</code> $\\rightarrow$ prompt top <code>3</code> (<code>temp=0.2</code>).</li>
-              <li>Thực nghiệm: <strong>183/187 ca đạt</strong> (0 lỗi, 4 skip), <code>P@5=0,2000</code> (trần 1/5), <code>R@5=1,0000</code>, <code>NDCG@5=0,9692</code>.</li>
+              <li><strong>Mảng 1:</strong> 298 URL (1.375 ăn/nước) + 25 URL (317 vui chơi) = 1.692 thô $\\rightarrow$ xóa 1 trùng $\\rightarrow$ <strong>1.691 địa điểm</strong> (14 trường, 12 quận, 7 mã).</li>
+              <li><strong>Chất lượng Mảng 1:</strong> <strong>17 xung đột</strong> thể loại sửa ở <code>normalized_category_code</code>; <strong>100%</strong> <code>coordinates_verified=False</code> $\\rightarrow$ <code>itinerary=null</code>; 776 địa chỉ cấp quận.</li>
+              <li><strong>Mảng 2:</strong> Model <code>MiniLM-L12-v2</code> (384d, $L_2$-norm), 1 quán = 1 chunk, ChromaDB HNSW cosine, vân tay SHA-256.</li>
             </ul>
           </div>
           <div class="cheatsheet-col">
-            <h4>Luồng 7 trạm Modular RAG</h4>
+            <h4>Mảng 3, Mảng 4 &amp; Mảng 5 (Xử lý Chat)</h4>
             <ul>
-              <li><strong>Trạm 1–2:</strong> Flask Guard (128 KiB) $\\rightarrow$ <code>Memory</code> (64 RLock) &amp; <code>_lookup</code> trả thẳng giờ/giá.</li>
-              <li><strong>Trạm 3:</strong> <code>QueryProcessor</code> tách quận/giá/món, khử nhiễu phố <em>Chùa Láng</em>, hỏi lại cơ sở HUS.</li>
-              <li><strong>Trạm 4:</strong> <code>Retriever</code> kết hợp ChromaDB HNSW + khớp tên quán $\\ge 3$ từ.</li>
-              <li><strong>Trạm 5–7:</strong> <code>_eligible</code> lọc cứng $\\rightarrow$ <code>Recommender</code> tái chuẩn hóa trọng số $\\rightarrow$ Gemini JSON + hậu kiểm / Fallback.</li>
+              <li><strong>Mảng 3:</strong> Flask 10 API, 128 KiB, Zero-Trust thẻ quán từ Server, <code>runtime_settings()</code> vá Windows HNSW, Memory 64 <code>RLock</code> (LRU 1.000, TTL 3.600s) &amp; <code>_lookup</code>.</li>
+              <li><strong>Mảng 4:</strong> <code>QueryProcessor</code> (&lt;1ms, 0 tốn quota), gỡ bẫy <em>Chùa Láng / Hàng Cháo</em>, hỏi lại <em>HUS 2 cơ sở</em>, gỡ <code>ngoai-troi</code> khi chọn <code>indoor</code>.</li>
+              <li><strong>Mảng 5:</strong> Phễu $k=50 \\rightarrow \\text{Top }5 \\rightarrow \\text{Top }3$; <code>_eligible</code> lọc thép + <code>Recommender</code> trọng số động $(0.40, 0.25, 0.20, 0.15)$, sort khóa đôi khớp tên quán.</li>
             </ul>
           </div>
           <div class="cheatsheet-col">
-            <h4>Lý do thiết kế thầy hay hỏi</h4>
+            <h4>Mảng 6 &amp; Con số bảo vệ</h4>
             <ul>
-              <li>Tại sao <code>QueryProcessor</code> bằng Python? Chạy &lt;1ms, 0 tốn quota LLM, 100% tất định.</li>
-              <li>Tại sao có cả Chroma <code>where</code> lẫn <code>_eligible</code>? Vì Retriever nới lỏng quận khi thiếu và cần kiểm tra phủ định.</li>
-              <li>Tại sao <code>P@5 = 0,2000</code> lại tốt? Bài toán đơn đích ($|R_q|=1$) trả $K=5$ nên trần toán học là $1/5$.</li>
-              <li>Tại sao đặt <code>itinerary = null</code>? Vì tọa độ chưa xác minh thực địa (<code>coordinates_verified=False</code>).</li>
+              <li><strong>Chống ảo giác:</strong> Prompt JSON (<code>temp=0.2</code>, 3 quán), <code>_validate_generation</code> kiểm ID/giá/sao/số người + <strong>Fallback tất định</strong> (retry <code>1s, 2s</code>).</li>
+              <li><strong>187 ca kiểm thử:</strong> 120 baseline (92 dev + 28 holdout) + 67 unittest = <strong>183 Đạt, 0 Lỗi, 4 Skip có chủ đích</strong> (<code>GG-13..15, RT-19</code>). 22 lỗi cũ đã sửa hết.</li>
+              <li><strong>Bẫy Precision@5:</strong> $0,2000 = 1/5$ là <strong>trần tối đa</strong> cho bài toán tìm 1 quán đích danh trong Top-5 ($R@5 = 1,0000$, $NDCG@5 = 0,9692$, vi phạm $= 0,0000$).</li>
             </ul>
           </div>
         </div>
@@ -916,14 +1344,21 @@
   };
 
   function setActiveMember(memberId) {
-    activeMember = memberId;
-    document.getElementById('global-member-filter').value = memberId;
+    activeMember = memberId || 'all';
+    const sel = document.getElementById('global-member-filter');
+    if (sel) sel.value = activeMember;
+    if (window.VivaTrainer && window.VivaTrainer.setOwnerFilter) {
+      window.VivaTrainer.setOwnerFilter(activeMember);
+    }
+    renderActiveMemberBanner();
     renderStage1Overview();
-    renderConcepts();
-    renderFiles();
-    renderStage3DeepConcepts();
+    renderStage1Arch();
+    renderStage2Workspace();
+    renderRepoDocsSection();
+    renderStage3DeepTopics();
     renderViva();
   }
+  window.setActiveMember = setActiveMember;
 
   function initSearch() {
     const modal = document.getElementById('search-modal');
@@ -945,24 +1380,103 @@
       const q = rawQuery.trim().toLowerCase();
       const hits = [];
 
-      window.APP_DATA.concepts.forEach((c) => {
-        const hay = `${c.title} ${c.oneLiner} ${c.beginner} ${c.deep} ${c.codeRef}`.toLowerCase();
+      (window.APP_DATA.pillars || []).forEach((p) => {
+        const hay = `${p.shortLabel} ${p.title} ${p.simpleDesc} ${p.ownerLabel}`.toLowerCase();
         if (!q || hay.includes(q)) {
-          hits.push({ kind: 'Giai đoạn 2 · Khái niệm', stage: '2', title: `#${c.order} ${c.title}`, sub: c.oneLiner, target: `#concept-${c.id}`, action: () => { activeConceptStage = 'all'; conceptViewMode = 'detailed'; activeMember = 'all'; renderConcepts(); } });
+          hits.push({
+            kind: `GĐ1 & GĐ2 · ${p.shortLabel}`,
+            stage: '2',
+            title: `${p.shortLabel}: ${p.title}`,
+            sub: p.simpleDesc,
+            target: '#sec-s2-pillars',
+            action: () => {
+              activeMember = 'all';
+              document.getElementById('global-member-filter').value = 'all';
+              stage2Search = '';
+              openPillarInStage2(p.id, { scrollToWorkspace: false });
+            }
+          });
         }
       });
 
-      window.APP_DATA.fileGroups.forEach((g) => g.files.forEach((f) => {
+      (window.APP_DATA.stage2Lessons || []).forEach((l) => {
+        const hay = `${l.stepLabel} ${l.title} ${l.oneLiner} ${l.beginner} ${l.codeRef}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          const p = getPillarById(l.pillar);
+          hits.push({
+            kind: `Giai đoạn 2 · ${p.shortLabel}`,
+            stage: '2',
+            title: `${l.stepLabel} — ${l.title}`,
+            sub: l.oneLiner,
+            target: `#${l.id}`,
+            action: () => {
+              setActiveMember('all');
+              stage2Search = '';
+              openPillarInStage2(l.pillar, { scrollToWorkspace: false });
+            }
+          });
+        }
+      });
+
+      (window.APP_DATA.stage3DeepTopics || []).forEach((d) => {
+        const hay = `${d.title} ${d.whyMatters} ${d.deep} ${d.codeRef}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          const p = getPillarById(d.pillar);
+          hits.push({
+            kind: `Giai đoạn 3 · Sâu ${p.shortLabel}`,
+            stage: '3',
+            title: d.title,
+            sub: d.whyMatters,
+            target: `#deep-${d.id}`,
+            action: () => {
+              setActiveMember('all');
+              activeDeepPillar = d.pillar;
+              renderStage3DeepTopics();
+            }
+          });
+        }
+      });
+
+      getFlatFiles().forEach((f) => {
         const hay = `${f.path} ${f.purpose} ${f.functions.join(' ')} ${f.ownerName}`.toLowerCase();
         if (!q || hay.includes(q)) {
-          hits.push({ kind: 'Giai đoạn 2 · File Code', stage: '2', title: f.path, sub: f.purpose, target: '#sec-s2-files', action: () => { selectedFilePath = f.path; activeMember = 'all'; renderFiles(); } });
+          const isDoc = f.pillar === 'docs';
+          const p = isDoc ? null : getPillarById(f.pillar);
+          hits.push({
+            kind: `File Code · ${isDoc ? 'Tài liệu chung' : p.shortLabel}`,
+            stage: '2',
+            title: f.path,
+            sub: f.purpose,
+            target: isDoc ? '#sec-s2-repo-docs' : '#s2-pillar-files-section',
+            action: () => {
+              setActiveMember('all');
+              if (isDoc) {
+                selectedDocPath = f.path;
+                renderRepoDocsSection();
+              } else {
+                stage2Search = '';
+                openPillarInStage2(f.pillar, { filePath: f.path, scrollToWorkspace: false });
+              }
+            }
+          });
         }
-      }));
+      });
 
-      window.APP_DATA.vivaQuestions.forEach((v) => {
+      (window.APP_DATA.vivaQuestions || []).forEach((v) => {
         const hay = `${v.q} ${v.ans30s} ${v.ans2m}`.toLowerCase();
         if (!q || hay.includes(q)) {
-          hits.push({ kind: 'Giai đoạn 3 · Vấn đáp', stage: '3', title: v.q, sub: v.ans30s, target: `#viva-${v.id}`, action: () => { activeVivaCategory = 'all'; activeMember = 'all'; renderViva(); } });
+          hits.push({
+            kind: 'Giai đoạn 3 · Vấn đáp',
+            stage: '3',
+            title: v.q,
+            sub: v.ans30s,
+            target: `#viva-${v.id}`,
+            action: () => {
+              setActiveMember('all');
+              activeVivaCategory = 'all';
+              renderViva();
+            }
+          });
         }
       });
 
@@ -985,7 +1499,7 @@
             setTimeout(() => {
               const node = document.querySelector(hit.target);
               if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 80);
+            }, 90);
           }
         });
       });
@@ -1033,47 +1547,26 @@
         toggleMobile(false);
       });
     });
-
-    const inlineInput = document.getElementById('concept-inline-search');
-    if (inlineInput) {
-      inlineInput.addEventListener('input', (e) => {
-        conceptInlineQuery = e.target.value;
-        renderConcepts();
-      });
-    }
-    const btnDetailed = document.getElementById('concept-view-detailed');
-    const btnCompact = document.getElementById('concept-view-compact');
-    if (btnDetailed && btnCompact) {
-      btnDetailed.addEventListener('click', () => {
-        conceptViewMode = 'detailed';
-        btnDetailed.classList.add('active');
-        btnCompact.classList.remove('active');
-        renderConcepts();
-      });
-      btnCompact.addEventListener('click', () => {
-        conceptViewMode = 'compact';
-        btnCompact.classList.add('active');
-        btnDetailed.classList.remove('active');
-        renderConcepts();
-      });
-    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    loadCompletedPillars();
+    updatePillarProgressBar();
     initControls();
     initSearch();
+    renderActiveMemberBanner();
     renderStage1Overview();
     renderStage1Arch();
     window.PipelineSimulator.mountFlow(document.getElementById('s1-flow-sim-mount'));
-    renderConcepts();
-    renderFiles();
+    renderStage2Workspace();
+    renderRepoDocsSection();
+    renderStage3DeepTopics();
     window.PipelineSimulator.mountDeepLabs(document.getElementById('s3-labs-mount'));
-    renderStage3DeepConcepts();
     renderEvaluation();
     renderViva();
-    renderStage3Cheatsheet();
     window.VivaTrainer.mount(document.getElementById('trainer-mount'));
     window.VivaTrainer.updateProgressBar();
+    renderStage3Cheatsheet();
     renderMath(document.body);
   });
 })();

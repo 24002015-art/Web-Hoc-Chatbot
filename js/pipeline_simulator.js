@@ -1,15 +1,12 @@
-// Học phần 04: 4 Mô hình Chuyển động Tương tác + Live Vietnamese Query Sandbox
+// Mô hình chuyển động 4 Mảng Xử lý Online (GĐ1) + 3 Phòng Thí Nghiệm Toán (GĐ3)
 window.APP_DATA = window.APP_DATA || {};
 
 window.PipelineSimulator = (function () {
-  const STATIONS = [
-    { id: 1, title: 'Web & API Guard', file: 'chat_route.py / chat_service.py', owner: 'Phạm Ngọc Huân' },
-    { id: 2, title: 'Memory & Route', file: 'memory.py / conversation_route', owner: 'Lê Phú Bình' },
-    { id: 3, title: 'QueryProcessor NLU', file: 'query_processor.py / menu.py', owner: 'Lê Phú Bình' },
-    { id: 4, title: 'Hybrid Retriever', file: 'retriever.py / chroma_manager.py', owner: 'Lê Phú Bình & Ngọc Huân' },
-    { id: 5, title: 'Eligible & Ranker', file: 'chatbot.py / recommender.py', owner: 'Lê Phú Bình' },
-    { id: 6, title: 'Prompt & Gemini', file: 'prompts.py / gemini_client.py', owner: 'Lê Phú Bình' },
-    { id: 7, title: 'Hậu kiểm & Thẻ UI', file: '_validate_generation / main.js', owner: 'Lê Phú Bình & Ngọc Huân' }
+  const ONLINE_PILLARS = [
+    { id: 'm3', num: 3, short: 'Mảng 3', title: 'Web, API & Bộ nhớ', accent: 'p3', owner: 'Phạm Ngọc Huân & Lê Phú Bình', file: 'main.js · chat_route.py · memory.py' },
+    { id: 'm4', num: 4, short: 'Mảng 4', title: 'Bộ hiểu Tiếng Việt', accent: 'p4', owner: 'Lê Phú Bình', file: 'query_processor.py · menu.py' },
+    { id: 'm5', num: 5, short: 'Mảng 5', title: 'Tìm kiếm, Lọc & Xếp hạng', accent: 'p5', owner: 'Lê Phú Bình', file: 'retriever.py · _eligible · recommender.py' },
+    { id: 'm6', num: 6, short: 'Mảng 6', title: 'Gemini, Chống bịa & Trả thẻ', accent: 'p6', owner: 'Lê Phú Bình & Phạm Ngọc Huân', file: 'prompts.py · _validate · chat_service.py' }
   ];
 
   // Live Vietnamese NLU engine mirroring query_processor.py & menu.py
@@ -17,16 +14,13 @@ window.PipelineSimulator = (function () {
     const msg = (rawMsg || '').trim() || 'Tìm quán phở ngon ở Hoàn Kiếm dưới 60k';
     const lower = msg.toLowerCase();
 
-    // Check lookup first
     const lookupFields = ['mở cửa', 'đóng cửa', 'địa chỉ', 'giá bao nhiêu', 'giá vé'];
     const isLookup = lookupFields.some((k) => lower.includes(k)) && (lower.includes('đầu tiên') || lower.includes('thứ ') || lower.includes('quán '));
 
-    // Check HUS ambiguity
     const hasHus = /\b(?:hus|khtn|khoa học tự nhiên)\b/i.test(lower);
     const hasCampus = /(?:lê thánh tông|hoàn kiếm|cơ sở 1|cs1|nguyễn trãi|thanh xuân|cơ sở 2|cs2)/i.test(lower);
     const husAmbiguous = hasHus && !hasCampus;
 
-    // District extraction
     const districtRules = [
       ['Ba Đình', [/ba đình/, /giảng võ/, /liễu giai/, /đội cấn/, /kim mã/, /phan đình phùng/]],
       ['Hoàn Kiếm', [/hoàn kiếm/, /hồ gươm/, /bờ hồ/, /phố cổ/, /tạ hiện/, /hàng bạc/, /lê thánh tông/, /cơ sở 1/, /cs1/]],
@@ -46,24 +40,36 @@ window.PipelineSimulator = (function () {
       if (patterns.some((re) => re.test(lower))) detectedDistrict = dName;
     }
 
-    // False positive street stripping before category/food check
     const streetFalsePos = ['chùa láng', 'chùa bộc', 'chùa hà', 'tây hồ', 'hồ tây', 'hồ gươm', 'bờ hồ', 'hồ tùng mậu', 'hàng cháo', 'hàng bún', 'hàng đậu', 'hàng gà', 'hàng cá'];
     let sanitized = lower;
     streetFalsePos.forEach((fp) => { sanitized = sanitized.replaceAll(fp, ' '); });
+    sanitized = sanitized.replace(/\s+/g, ' ').trim();
 
-    // Foods
     const foodDict = ['phở bò', 'phở gà', 'phở cuốn', 'phở', 'cháo sườn', 'cháo gà', 'cháo lòng', 'cháo trai', 'cháo vịt', 'cháo', 'bún chả', 'bún đậu', 'bún riêu', 'bún ốc', 'bún bò', 'bánh mì', 'bánh cuốn', 'chả cá', 'xôi', 'lẩu', 'nướng', 'cà phê muối', 'trà sữa'];
     let foods = foodDict.filter((f) => new RegExp(`(?<!\\w)${f}(?!\\w)`, 'i').test(sanitized));
     foods = foods.filter((f) => !foods.some((o) => o !== f && o.includes(f)));
     if (foods.length === 0) {
-      const mDish = sanitized.match(/(?:ăn|quán chuyên|món)\s+([a-zà-ỹ0-9_-]+(?:\s+[a-zà-ỹ0-9_-]+){0,2})/i);
-      if (mDish && !['gì', 'ngon', 'khác', 'này', 'vặt', 'chay'].includes(mDish[1].trim())) {
-        foods = [mDish[1].trim()];
+      const dishSource = sanitized.replace(/(?:^|\s)(?:quán ăn|đồ ăn|ăn uống)(?=\s|$|[.,!?])/gi, ' ').replace(/\s+/g, ' ').trim();
+      const mDish = dishSource.match(/(?:^|\s)(?:ăn|quán chuyên|món)\s+([a-zà-ỹ0-9_-]+(?:\s+[a-zà-ỹ0-9_-]+){0,3})/i);
+      if (mDish) {
+        const candDish = mDish[1].trim().replace(/\s+(?:ở|tại|gần|khu|quận|dưới|tối đa|khoảng|tầm|ngon|rẻ|nào|đâu|nhé|ạ)(?=\s|$).*$/i, '').trim();
+        const stopDishes = new Set(['gì', 'ngon', 'khác', 'này', 'vặt', 'chay', 'uống', 'ở', 'tại', 'gần', 'dưới', 'tối đa', 'khoảng', 'tầm', 'nào', 'đâu']);
+        if (candDish && !stopDishes.has(candDish) && !/^(?:ở|tại|gần|dưới|tối đa|khoảng|tầm)(?:\s|$)/i.test(candDish)) {
+          foods = [candDish];
+        }
       }
     }
 
-    // Category
     let category = null;
+    const catNames = {
+      'an-uong': 'Ẩm thực / Quán ăn',
+      'ca-phe': 'Cà phê & đồ uống',
+      'tam-linh': 'Chùa / Điểm tâm linh',
+      'di-tich': 'Di tích & bảo tàng',
+      'giai-tri': 'Vui chơi giải trí',
+      'ngoai-troi': 'Công viên & ngoài trời',
+      'the-thao': 'Thể thao'
+    };
     if (foods.length > 0) {
       category = foods.every((f) => f === 'trà sữa' || f === 'cà phê muối') ? 'ca-phe' : 'an-uong';
     } else if (/(hồ bơi|bể bơi|cầu lông|gym|bóng đá|thể thao|bơi)/i.test(sanitized)) category = 'the-thao';
@@ -74,7 +80,6 @@ window.PipelineSimulator = (function () {
     else if (/(bida|bowling|xem phim|rạp chiếu|cinema|karaoke|giải trí)/i.test(sanitized)) category = 'giai-tri';
     else if (/(công viên|cắm trại|dã ngoại|đi dạo|picnic|ngoài trời)/i.test(sanitized)) category = 'ngoai-troi';
 
-    // Budget
     let budgetMax = null;
     let budgetExclusive = false;
     const mMoney = lower.match(/(dưới|tối đa|khoảng|tầm|<=|<)?\s*(\d+(?:[.,]\d+)?)\s*(triệu|tr|k|nghìn|ngàn)\b/);
@@ -85,7 +90,6 @@ window.PipelineSimulator = (function () {
       budgetExclusive = Boolean(mMoney[1] && /(dưới|<)/.test(mMoney[1]));
     }
 
-    // Weather & Setting & Preferences
     let weather = null;
     if (/mưa/.test(lower) && !/tạnh mưa|hết mưa/.test(lower)) weather = 'mưa';
     else if (/nắng nóng|oi bức/.test(lower)) weather = 'nắng nóng';
@@ -95,7 +99,15 @@ window.PipelineSimulator = (function () {
     if (/trong nhà|máy lạnh|điều hòa/.test(lower)) setting = 'indoor';
     else if (/ngoài trời|sân vườn|rooftop/.test(lower)) setting = 'outdoor';
 
-    const prefKeywords = { 'yên tĩnh': /yên tĩnh|không ồn/, 'học tập': /học bài|học tập|làm việc|deadline/, 'view đẹp': /view đẹp|check-?in|sống ảo/, 'hẹn hò': /hẹn hò|couple/, 'tụ tập': /tụ tập|nhóm bạn/, 'gia đình': /gia đình|trẻ em/, 'bida': /bida|bi-a/ };
+    const prefKeywords = {
+      'yên tĩnh': /yên tĩnh|không ồn/,
+      'học tập': /học bài|học tập|làm việc|deadline/,
+      'view đẹp': /view đẹp|check-?in|sống ảo/,
+      'hẹn hò': /hẹn hò|couple/,
+      'tụ tập': /tụ tập|nhóm bạn/,
+      'gia đình': /gia đình|trẻ em/,
+      'bida': /bida|bi-a/
+    };
     const prefs = Object.entries(prefKeywords).filter(([, re]) => re.test(lower)).map(([k]) => k);
 
     const hardConstraints = foods.map((f) => `dish:${f}`);
@@ -113,74 +125,184 @@ window.PipelineSimulator = (function () {
 
     if (isLookup) {
       return {
-        label: `Live: ${msg}`,
+        label: `Tự nhập: ${msg}`,
         query: msg,
         metaFlags: { prefActive, locActive, budActive },
         steps: [
-          { station: 1, status: 'active', explain: 'Flask POST /api/chat nhận câu hỏi tra cứu trực tiếp, kiểm tra payload <= 128 KiB và message <= 500 ký tự.', input: { message: msg }, output: { validated: true } },
-          { station: 2, status: 'active', explain: 'DỪNG & TRẢ NGAY TẠI TRẠM 2! Chatbot._lookup() phát hiện hỏi trực tiếp thuộc tính (giờ mở cửa / địa chỉ / giá vé) và tra thẳng metadata từ Place trên server, không tốn LLM.', input: { text: lower }, output: { source: 'lookup', bypass_rag_and_llm: true } },
-          { station: 3, status: 'skipped', explain: 'Bỏ qua QueryProcessor vì _lookup() đã xử lý xong.', input: { skipped: true }, output: {} },
-          { station: 4, status: 'skipped', explain: 'Bỏ qua ChromaDB.', input: { skipped: true }, output: {} },
-          { station: 5, status: 'skipped', explain: 'Bỏ qua Recommender.', input: { skipped: true }, output: {} },
-          { station: 6, status: 'skipped', explain: 'Bỏ qua Gemini để tránh bịa giờ mở cửa / địa chỉ.', input: { skipped: true }, output: {} },
-          { station: 7, status: 'done', explain: 'Lưu lượt hội thoại vào Memory (RLock) và trả kết quả tức thì (< 2ms).', input: { source: 'lookup' }, output: { status: 'success', latency_ms: '< 2 ms' } }
+          {
+            pillarId: 'm3',
+            status: 'active',
+            plainExplain: 'DỪNG VÀ TRẢ LỜI NGAY TẠI MẢNG 3! Hệ thống nhận ra bạn đang hỏi trực tiếp thông tin cố định (giờ mở cửa, địa chỉ hoặc giá vé) của quán vừa gợi ý ở lượt trước, nên tra thẳng hồ sơ quán đó mà không cần tìm lại hay gọi AI.',
+            plainInput: [
+              `Câu bạn vừa nhắn: "${msg}"`,
+              'Ngữ cảnh từ lượt trước: Đã lưu danh sách quán vừa gợi ý cho bạn'
+            ],
+            plainOutput: [
+              'Đọc thẳng giờ mở cửa / địa chỉ thật từ dữ liệu quán số 1 đã lưu trên máy chủ',
+              'Không tốn công chạy tìm kiếm lại và tránh nguy cơ AI nhớ nhầm giờ đóng mở cửa',
+              'Thời gian phản hồi: chưa tới 2 phần nghìn giây'
+            ],
+            input: { message: msg, route_check: 'lookup_first' },
+            output: { source: 'lookup', bypass_rag_and_llm: true, latency_ms: '< 2 ms' }
+          },
+          {
+            pillarId: 'm4',
+            status: 'skipped',
+            plainExplain: 'Bỏ qua Mảng 4 vì Mảng 3 đã nhận ra đây là câu hỏi tra cứu trực tiếp giờ/giá.',
+            plainInput: ['Không cần tách lại quận, món hay giá tiền'],
+            plainOutput: ['Chuyển thẳng kết quả sang bước hiển thị'],
+            input: { skipped: true },
+            output: { reason: 'Handled directly by _lookup()' }
+          },
+          {
+            pillarId: 'm5',
+            status: 'skipped',
+            plainExplain: 'Bỏ qua Mảng 5 vì không cần tìm lại trong 1.691 địa điểm.',
+            plainInput: ['Đã có sẵn địa điểm người dùng muốn hỏi'],
+            plainOutput: ['Giữ nguyên thẻ quán đã chọn'],
+            input: { skipped: true },
+            output: { reason: 'Already in ConversationState' }
+          },
+          {
+            pillarId: 'm6',
+            status: 'done',
+            plainExplain: 'Không gọi Gemini để tránh AI bịa sai giờ mở cửa. Giao diện Web hiển thị luôn câu trả lời lấy từ hồ sơ gốc trên máy chủ và lưu vào bộ nhớ.',
+            plainInput: ['Thông tin giờ mở cửa / giá thật lấy ở Mảng 3'],
+            plainOutput: ['Hiển thị câu trả lời chính xác 100% lên màn hình chat'],
+            input: { source: 'server_place_metadata' },
+            output: { status: 'success', hallucination_risk: '0%' }
+          }
         ]
       };
     }
 
     if (husAmbiguous) {
       return {
-        label: `Live: ${msg}`,
+        label: `Tự nhập: ${msg}`,
         query: msg,
         metaFlags: { prefActive, locActive, budActive },
         steps: [
-          { station: 1, status: 'active', explain: 'Flask nhận câu hỏi có nhắc HUS / KHTN.', input: { message: msg }, output: { validated: true } },
-          { station: 2, status: 'active', explain: 'Phân tuyến location_search và khóa phiên trong ConversationMemory.', input: { text: lower }, output: { route: 'location_search' } },
-          { station: 3, status: 'active', explain: 'DỪNG TẠI TRẠM 3: Phát hiện "HUS/KHTN" nhưng chưa nêu cơ sở Nguyễn Trãi hay Lê Thánh Tông! Trả câu hỏi làm rõ và lưu câu gốc vào state.pending_message.', input: { message: msg }, output: { intent: 'clarification', pending_message: msg, clarification: 'Bạn muốn tìm quanh cơ sở HUS nào, 334 Nguyễn Trãi (Thanh Xuân) hay 19 Lê Thánh Tông (Hoàn Kiếm)?' } },
-          { station: 4, status: 'skipped', explain: 'Bỏ qua tìm kiếm ChromaDB vì chưa xác định quận.', input: { skipped: true }, output: {} },
-          { station: 5, status: 'skipped', explain: 'Bỏ qua xếp hạng.', input: { skipped: true }, output: {} },
-          { station: 6, status: 'skipped', explain: 'Bỏ qua Gemini để tiết kiệm quota.', input: { skipped: true }, output: {} },
-          { station: 7, status: 'done', explain: 'Lưu pending_message vào Memory chờ lượt sau người dùng chọn cơ sở.', input: { pending: true }, output: { status: 'clarification_needed' } }
+          {
+            pillarId: 'm3',
+            status: 'active',
+            plainExplain: 'Trang Web nhận câu hỏi và gửi an toàn về máy chủ. Bộ nhớ phiên kiểm tra thấy đây là một yêu cầu tìm địa điểm mới.',
+            plainInput: [`Tin nhắn khách gửi: "${msg}"`],
+            plainOutput: ['Chuyển tin nhắn sang Mảng 4 để phân tích yêu cầu tiếng Việt'],
+            input: { message: msg },
+            output: { route: 'location_search', validated: true }
+          },
+          {
+            pillarId: 'm4',
+            status: 'active',
+            plainExplain: 'DỪNG TẠI MẢNG 4 ĐỂ HỎI LẠI! Hệ thống phát hiện bạn nhắc tới "HUS / KHTN" nhưng trường có tận 2 cơ sở ở hai quận khác nhau (Hoàn Kiếm và Thanh Xuân). Bot tạm cất câu hỏi gốc của bạn lại và hỏi rõ trước khi tìm.',
+            plainInput: [`Câu cần phân tích: "${msg}"`],
+            plainOutput: [
+              'Phát hiện điểm mơ hồ: Chưa rõ cơ sở 1 (19 Lê Thánh Tông) hay cơ sở 2 (334 Nguyễn Trãi)',
+              'Tạm lưu trọn vẹn yêu cầu gốc của bạn để lượt sau không bị quên mất món/hoạt động',
+              'Tạo câu hỏi lại ngắn gọn để bạn chọn cơ sở'
+            ],
+            input: { raw_message: msg },
+            output: { intent: 'clarification', pending_message: msg, clarification: 'Bạn muốn tìm quanh cơ sở HUS nào, 334 Nguyễn Trãi (Thanh Xuân) hay 19 Lê Thánh Tông (Hoàn Kiếm)?' }
+          },
+          {
+            pillarId: 'm5',
+            status: 'skipped',
+            plainExplain: 'Bỏ qua Mảng 5 vì chưa biết phải tìm quanh quận Hoàn Kiếm hay quận Thanh Xuân.',
+            plainInput: ['Đang chờ bạn chọn 1 trong 2 cơ sở HUS'],
+            plainOutput: ['Tạm dừng tìm kiếm để không gợi ý nhầm quận'],
+            input: { skipped: true },
+            output: { reason: 'Waiting for campus clarification' }
+          },
+          {
+            pillarId: 'm6',
+            status: 'done',
+            plainExplain: 'Không gọi Gemini để tiết kiệm lượt miễn phí. Web hiện thẳng câu hỏi làm rõ và ghi nhớ câu hỏi gốc chờ tin nhắn tiếp theo của bạn.',
+            plainInput: ['Câu hỏi làm rõ từ Mảng 4'],
+            plainOutput: ['Hiện trên Web: "Bạn muốn tìm quanh cơ sở HUS nào, Nguyễn Trãi hay Lê Thánh Tông?"'],
+            input: { pending_saved: true },
+            output: { status: 'clarification_needed' }
+          }
         ]
       };
     }
 
+    const foundStreetTrap = streetFalsePos.filter((fp) => lower.includes(fp));
+    const plainExtracted = [
+      `Loại hình: ${category ? catNames[category] : 'Chưa giới hạn (Tìm rộng)'}`,
+      `Quận mục tiêu: ${detectedDistrict || 'Chưa chọn quận cụ thể'}`,
+      `Món ăn bắt buộc: ${foods.length ? foods.join(', ') : 'Không yêu cầu món cụ thể'}`,
+      `Ngân sách tối đa: ${budgetMax ? (budgetExclusive ? 'Thấp hơn hẳn ' : 'Từ khoảng / tối đa ') + budgetMax.toLocaleString('vi-VN') + 'đ' : 'Chưa giới hạn giá tiền'}`,
+      `Thời tiết / Không gian: ${weather || setting ? `${weather ? 'Trời ' + weather : ''} ${setting === 'indoor' ? '(Ưu tiên trong nhà)' : setting === 'outdoor' ? '(Ưu tiên ngoài trời)' : ''}`.trim() : 'Không yêu cầu đặc biệt'}`
+    ];
+    if (foundStreetTrap.length) {
+      plainExtracted.push(`Đã tự gỡ bẫy tên phố "${foundStreetTrap.join(', ')}" để không hiểu nhầm sang đi chùa hay ăn món theo tên phố`);
+    }
+
+    const m5CriteriaList = ['Mức độ hợp ý (mặc định 40%)'];
+    if (prefActive) m5CriteriaList.push(`Sở thích / Món ăn (${Math.round(activeWeights.preference * 100)}%)`);
+    if (locActive) m5CriteriaList.push(`Đúng quận (${Math.round(activeWeights.location * 100)}%)`);
+    if (budActive) m5CriteriaList.push(`Phù hợp ngân sách (${Math.round(activeWeights.budget * 100)}%)`);
+
     return {
-      label: `Live: ${msg}`,
+      label: `Tự nhập: ${msg}`,
       query: msg,
       metaFlags: { prefActive, locActive, budActive },
       steps: [
-        { station: 1, status: 'active', explain: 'Frontend gửi POST /api/chat. Flask kiểm tra payload <= 128 KiB, độ dài tin nhắn 1–500 ký tự và nạp LazyRetriever.', input: { message: msg, category: 'all', district: 'all' }, output: { validated: true, next: 'Chatbot.respond()' } },
-        { station: 2, status: 'active', explain: 'Khóa phiên qua 1 trong 64 RLock của ConversationMemory. Định tuyến location_search.', input: { text: lower }, output: { route: 'location_search', lookup: null } },
         {
-          station: 3, status: 'active',
-          explain: `QueryProcessor & menu.py tẩy nhiễu tên phố -> bóc tách: Danh mục="${category || 'None'}", Quận="${detectedDistrict || 'None'}", Món=${JSON.stringify(foods)}, Ngân sách=${budgetMax ? (budgetExclusive ? '< ' : '<= ') + budgetMax.toLocaleString() + 'đ' : 'Không giới hạn'}, Thời tiết="${weather || 'None'}".`,
+          pillarId: 'm3',
+          status: 'active',
+          plainExplain: 'Trang Web gửi tin nhắn của bạn lên máy chủ. Bộ tiếp nhận kiểm tra độ dài hợp lệ, khóa đúng luồng trò chuyện của bạn để không bị lẫn với người khác và chuyển vào xử lý.',
+          plainInput: [
+            `Tin nhắn khách vừa gõ: "${msg}"`,
+            'Bộ lọc chọn sẵn trên Web: Tất cả quận, Tất cả loại hình'
+          ],
+          plainOutput: [
+            'Xác nhận tin nhắn hợp lệ và kết hợp với lịch sử các câu trước (nếu có)',
+            'Chuyển sang Mảng 4 để bóc tách từng yêu cầu tiếng Việt'
+          ],
+          input: { message: msg, category: 'all', district: 'all' },
+          output: { validated: true, next: 'Chatbot.respond()' }
+        },
+        {
+          pillarId: 'm4',
+          status: 'active',
+          plainExplain: 'Code Python đọc lướt câu tiếng Việt của bạn trong chưa đầy 1 phần nghìn giây (không cần hỏi AI) để bóc tách thành từng điều kiện rõ ràng, đồng thời né các tên phố dễ gây hiểu nhầm.',
+          plainInput: [
+            `Câu tiếng Việt gốc: "${msg}"`,
+            foundStreetTrap.length ? `Phát hiện tên phố cần tách bẫy: ${foundStreetTrap.join(', ')}` : 'Không dính tên phố gây hiểu nhầm'
+          ],
+          plainOutput: plainExtracted,
           input: { raw: msg, sanitized_for_category: sanitized.trim() },
           output: { category, location: detectedDistrict, budget_max: budgetMax, budget_exclusive: budgetExclusive, weather, setting, preferences: prefs, hard_constraints: hardConstraints }
         },
         {
-          station: 4, status: 'active',
-          explain: 'EmbeddingManager mã hóa truy vấn thành vector 384 chiều (L2-norm). ChromaDB tìm Top-50 ứng viên cosine khớp bộ lọc where + chạy nhánh khớp tên địa điểm >= 3 từ.',
-          input: { vector_dim: 384, top_k: 50, where: { normalized_category_code: category, district: detectedDistrict, price_max: budgetMax } },
-          output: { retrieval_k_fetched: 50, staged_district_relaxation_allowed: Boolean(category && detectedDistrict), category_relaxation: 'NEVER' }
+          pillarId: 'm5',
+          status: 'active',
+          plainExplain: 'Lục kho 1.691 địa điểm theo 2 cách (tìm theo ý nghĩa + dò thẳng tên riêng), sau đó dùng luật thép gạch sạch mọi quán vượt giá hoặc không có món bạn đòi, rồi chấm điểm chọn tối đa 5 quán đứng đầu.',
+          plainInput: [
+            'Phiếu điều kiện đã tách sạch từ Mảng 4',
+            'Kho dữ liệu ChromaDB (1.691 quán chuẩn 14 thông tin từ Mảng 2)'
+          ],
+          plainOutput: [
+            'Bước tìm kiếm: Kéo về tối đa 50 quán ứng viên sát nhất (chỉ nới quận nếu quá ít, cấm nới loại hình)',
+            'Bước lọc thép: Loại bỏ quán vượt ngân sách, sai không gian mưa/trong nhà hoặc ngừng bán món',
+            `Tỷ trọng chấm điểm cho câu này: Giữ độ hợp ý (${Math.round(activeWeights.semantic * 100)}%) + ${m5CriteriaList.slice(1).join(' + ') || 'Không thêm tiêu chí phụ (tổng tự chia đủ 100%)'}`
+          ],
+          input: { top_k: 50, where: { normalized_category_code: category, district: detectedDistrict, price_max: budgetMax }, active_flags: { prefActive, locActive, budActive } },
+          output: { weights_percent: activeWeights, top_selected_limit: 5, constraint_violation: '0%' }
         },
         {
-          station: 5, status: 'active',
-          explain: `Chatbot._eligible lọc cứng ràng buộc biên. Recommender tính tổng trọng số đang bật W_active = ${wActive.toFixed(2)} và tái chuẩn hóa thành tỷ trọng bên dưới để chọn Top-5.`,
-          input: { criteria_active: { sem: true, pref: prefActive, loc: locActive, bud: budActive }, W_active: +wActive.toFixed(2) },
-          output: { renormalized_weights: activeWeights, top_cards_limit: 5 }
-        },
-        {
-          station: 6, status: 'active',
-          explain: 'Đưa tối đa Top-3 ứng viên vào prompt JSON (ẩn tọa độ GPS chưa xác minh) gọi Gemini API với temperature=0.2, retry tối đa 2 lần.',
-          input: { shortlist_for_llm: 3, temperature: 0.2, responseMimeType: 'application/json' },
-          output: { expected_keys: ['answer', 'recommendation_ids', 'follow_up'] }
-        },
-        {
-          station: 7, status: 'done',
-          explain: '_validate_generation kiểm duyệt ID, giá tiền và rating. ChatService.card() đọc dữ liệu thật từ Place trên server dựng thẻ UI, rồi lưu ConversationMemory.',
-          input: { validation: ['ids_in_shortlist', 'monetary_values', 'no_internal_jargon'] },
-          output: { ui_cards_source: 'Server Place Objects (Zero-Trust)', fallback_ready: true }
+          pillarId: 'm6',
+          status: 'done',
+          plainExplain: 'Chỉ gửi tối đa 3 quán tốt nhất cho Google Gemini viết câu trả lời tự nhiên. Python quét lại từng số tiền/tên quán xem Gemini có tự bịa gì không, rồi dựng thẻ địa điểm lấy từ dữ liệu thật gửi lên Web.',
+          plainInput: ['Tối đa 3 quán đạt chuẩn (đã ẩn tọa độ chưa kiểm chứng thực địa)'],
+          plainOutput: [
+            'Câu trả lời thân thiện từ Gemini (hoặc câu dự phòng từ Python nếu API mất mạng)',
+            'Kiểm duyệt sạch lỗi tự bịa giá tiền, số sao hay tên quán lạ',
+            'Lên màn hình: Tối đa 5 thẻ địa điểm chuẩn lấy trực tiếp từ máy chủ'
+          ],
+          input: { shortlist_for_llm: 3, temperature: 0.2 },
+          output: { ui_cards_source: 'Server Place Objects (Zero-Trust)', fallback_ready: true, verified: true }
         }
       ]
     };
@@ -188,66 +310,112 @@ window.PipelineSimulator = (function () {
 
   const SCENARIOS = {
     rain_porridge: {
-      label: '1. Đa ràng buộc + Thời tiết + Món mở',
+      label: '1. Nhiều điều kiện + Thời tiết + Món mở',
       query: 'Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k',
       metaFlags: { prefActive: true, locActive: true, budActive: true },
       steps: [
         {
-          station: 1, status: 'active',
-          explain: 'Frontend gửi POST /api/chat. Flask kiểm tra payload <= 128 KiB, message <= 500 ký tự, rồi gọi ChatService.respond -> Chatbot.respond.',
+          pillarId: 'm3',
+          status: 'active',
+          plainExplain: 'Người dùng gõ câu hỏi trên trang Web. Máy chủ kiểm tra tin nhắn hợp lệ, giữ chỗ cho phiên chat này rồi chuyển xuống Mảng 4.',
+          plainInput: ['Tin nhắn gửi lên: "Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k"'],
+          plainOutput: ['Xác nhận đây là câu tìm địa điểm mới -> chuyển sang Mảng 4'],
           input: { message: 'Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k', category: 'all', district: 'all', session_id: 'sess-01' },
-          output: { validated: true, payload_bytes: 118, next: 'Chatbot.respond()' }
+          output: { validated: true, payload_bytes: 118, route: 'location_search' }
         },
         {
-          station: 2, status: 'active',
-          explain: 'Khóa phiên bằng memory.turn(session_id) dùng 1 trong 64 RLock. conversation_route() thấy có quận + món ăn nên định tuyến "location_search". _lookup() trả None.',
-          input: { text: 'trời mưa tìm quán cháo sườn ở cầu giấy dưới 50k', state_constraints: {} },
-          output: { route: 'location_search', lookup: null, lock_bucket: 'hash(sess-01) % 64' }
-        },
-        {
-          station: 3, status: 'active',
-          explain: 'QueryProcessor tách đồng thời: món "cháo sườn" -> category="an-uong", hard_constraints=["dish:cháo sườn"], district="Cầu Giấy", weather="mưa", budget_max=50000 với budget_exclusive=True (chữ "dưới").',
+          pillarId: 'm4',
+          status: 'active',
+          plainExplain: 'QueryProcessor & menu.py đọc câu tiếng Việt và tách đồng thời 5 thông tin quan trọng chỉ trong < 1 phần nghìn giây.',
+          plainInput: ['Câu cần phân tích: "Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k"'],
+          plainOutput: [
+            'Món ăn bắt buộc (nhận diện tự động ngoài từ điển): cháo sườn -> nhóm Ẩm thực',
+            'Quận mục tiêu: Cầu Giấy',
+            'Ngân sách: Nhỏ hơn hẳn 50.000đ (không chấp nhận quán 50k nếu chỉ có đúng trần 50k trở lên)',
+            'Thời tiết: Trời mưa -> tự bật ưu tiên chỗ có mái che / trong nhà'
+          ],
           input: { raw_message: 'Trời mưa tìm quán cháo sườn ở Cầu Giấy dưới 50k' },
-          output: { category: 'an-uong', location: 'Cầu Giấy', budget_max: 50000, budget_exclusive: true, weather: 'mưa', weather_source: 'user', hard_constraints: ['dish:cháo sườn'] }
+          output: { category: 'an-uong', location: 'Cầu Giấy', budget_max: 50000, budget_exclusive: true, weather: 'mưa', hard_constraints: ['dish:cháo sườn'] }
         },
         {
-          station: 4, status: 'active',
-          explain: 'EmbeddingManager mã hóa câu truy vấn + ngữ cảnh "trong nhà" thành vector 384 chiều. ChromaManager tìm Top-50 với where: {normalized_category_code="an-uong", district="Cầu Giấy", price_max < 50000}.',
-          input: { embed_text: '... Cầu Giấy trong nhà cháo sườn', top_k: 50 },
-          output: { chroma_hits: 14, exact_name_hits: 0, staged_relaxation_used: false }
+          pillarId: 'm5',
+          status: 'active',
+          plainExplain: 'Kho ChromaDB kéo 14 quán ăn ở Cầu Giấy dưới 50k gần ý nhất. Sau đó luật thép _eligible gạch sạch các quán ghi "ngừng bán cháo" hoặc quán ngoài trời vỉa hè, chỉ còn 4 quán chuẩn nhất.',
+          plainInput: ['5 điều kiện đầu vào từ Mảng 4 + Kho tìm kiếm 1.691 địa điểm'],
+          plainOutput: [
+            'Chốt lọc cứng: Loại bỏ các quán không có cháo sườn hoặc ngồi ngoài trời dưới mưa',
+            'Xếp hạng đủ cả 4 tiêu chí (40% hợp ý + 25% đúng món + 20% đúng quận + 15% hợp giá)',
+            'Top chọn được: 1. Cháo Sườn Sụn Nghĩa Tân · 2. Cháo Sườn Hà Nội - Tô Hiệu'
+          ],
+          input: { chroma_candidates: 14, weights: { sem: 0.40, pref: 0.25, loc: 0.20, bud: 0.15 } },
+          output: { eligible: 4, top_selected: ['Cháo Sườn Sụn Nghĩa Tân (0.91)', 'Cháo Sườn Hà Nội - Tô Hiệu (0.84)'] }
         },
         {
-          station: 5, status: 'active',
-          explain: 'Chatbot._eligible() lọc cứng: loại quán ghi "ngừng bán cháo sườn", loại quán "Ngoài trời" (do weather="mưa"), kiểm tra price.max < 50000. Recommender.rank() bật cả 4 tiêu chí (W_active = 1.0).',
-          input: { candidates: 14, active_weights: { sem: 0.40, pref: 0.25, loc: 0.20, bud: 0.15 } },
-          output: { eligible: 4, top_selected: ['Cháo Sườn Sụn Nghĩa Tân (score=0.91)', 'Cháo Sườn Hà Nội - Tô Hiệu (score=0.84)'] }
-        },
-        {
-          station: 6, status: 'active',
-          explain: 'prompts.build_generation_prompt() gói Top-3 ứng viên (ẩn tọa độ GPS chưa kiểm chứng) gửi tới Gemini với temperature=0.2 và responseMimeType="application/json".',
-          input: { shortlist_count: 3, temperature: 0.2, mime: 'application/json' },
-          output: { answer: 'Trời mưa bạn ghé **Cháo Sườn Sụn Nghĩa Tân** nhé...', recommendation_ids: ['hn_loc_312', 'hn_loc_509'], follow_up: 'Bạn muốn ăn cháo sườn quẩy hay thêm ruốc?' }
-        },
-        {
-          station: 7, status: 'done',
-          explain: '_validate_generation() xác nhận ID thuộc shortlist, không bịa giá tiền/rating/nhãn nội bộ. ChatService.card() lấy địa chỉ & giá thật từ Place trên server dựng thẻ UI.',
-          input: { gemini_ids: ['hn_loc_312', 'hn_loc_509'] },
+          pillarId: 'm6',
+          status: 'done',
+          plainExplain: 'Gửi tối đa 3 quán cháo sườn đạt chuẩn cho Gemini viết lời khuyên ấm áp ngày mưa, kiểm tra lại không bị bịa giá, rồi hiện thẻ quán thật lên Web.',
+          plainInput: ['Hồ sơ thật của các quán cháo sườn đạt chuẩn ở Cầu Giấy'],
+          plainOutput: [
+            'Câu trả lời Web: "Trời mưa bạn ghé Cháo Sườn Sụn Nghĩa Tân nhé..." + câu hỏi gợi mở',
+            'Hậu kiểm: Xác nhận không tự bịa giá tiền, số sao hay địa chỉ',
+            'Thẻ UI: Hiện địa chỉ, giờ mở cửa và mức giá lấy từ dữ liệu gốc máy chủ'
+          ],
+          input: { shortlist_count: 3, temperature: 0.2 },
           output: { source: 'gemini', ui_cards_from: 'Server Place Objects (Zero-Trust)', memory_saved: true }
         }
       ]
     },
     exact_venue: {
-      label: '2. Khớp tên đích danh (Văn Miếu)',
+      label: '2. Hỏi đích danh tên quán (Văn Miếu)',
       query: 'Tìm Văn Miếu Quốc Tử Giám',
       metaFlags: { prefActive: false, locActive: false, budActive: false },
       steps: [
-        { station: 1, status: 'active', explain: 'Flask API tiếp nhận truy vấn tìm địa điểm đích danh.', input: { message: 'Tìm Văn Miếu Quốc Tử Giám' }, output: { validated: true } },
-        { station: 2, status: 'active', explain: 'Phân tuyến location_search. Không hỏi giá hay giờ mở cửa nên _lookup() bỏ qua.', input: { text: 'tìm văn miếu quốc tử giám' }, output: { route: 'location_search', lookup: null } },
-        { station: 3, status: 'active', explain: 'QueryProcessor nhận diện từ khóa "văn miếu" -> category="tam-linh" (khớp chuẩn hóa trong data_loader). Không có quận/giá/sở thích kèm theo.', input: { message: 'Tìm Văn Miếu Quốc Tử Giám' }, output: { category: 'tam-linh', location: null } },
-        { station: 4, status: 'active', explain: 'Nhánh Exact Lexical Match trong Retriever tách tên >= 3 âm tiết, khớp chính xác "văn miếu quốc tử giám" và đẩy lên đầu với evidence="Khớp tên địa điểm".', input: { vector_top_k: 50, exact_match: 'văn miếu quốc tử giám' }, output: { exact_name_hits: 1, top_1: 'Văn Miếu - Quốc Tử Giám' } },
-        { station: 5, status: 'active', explain: 'Chỉ có Semantic bật -> Recommender tái chuẩn hóa w_sem từ 0.40 thành 1.00 (100%). Sort tuple đôi ("Khớp tên địa điểm" in reasons, Score) đưa Văn Miếu lên hạng 1.', input: { active_weights: { sem: 1.00, pref: 0, loc: 0, bud: 0 } }, output: { rank_1: 'Văn Miếu - Quốc Tử Giám', ndcg_at_5: 1.0 } },
-        { station: 6, status: 'active', explain: 'Gửi thông tin Văn Miếu Quốc Tử Giám (kèm giờ mở cửa, giá vé từ server) lên Gemini sinh câu trả lời.', input: { shortlist_top1: 'Văn Miếu - Quốc Tử Giám' }, output: { answer: 'Văn Miếu - Quốc Tử Giám nằm tại quận Đống Đa...' } },
-        { station: 7, status: 'done', explain: 'Kiểm chứng hợp lệ và hiển thị thẻ Văn Miếu - Quốc Tử Giám ngay ở vị trí đầu tiên.', input: { cards: 1 }, output: { ui_rank_1: 'Văn Miếu - Quốc Tử Giám', verified: true } }
+        {
+          pillarId: 'm3',
+          status: 'active',
+          plainExplain: 'Tiếp nhận câu hỏi tìm đúng một địa điểm cụ thể.',
+          plainInput: ['Tin nhắn: "Tìm Văn Miếu Quốc Tử Giám"'],
+          plainOutput: ['Chuyển sang Mảng 4 phân tích'],
+          input: { message: 'Tìm Văn Miếu Quốc Tử Giám' },
+          output: { validated: true, route: 'location_search' }
+        },
+        {
+          pillarId: 'm4',
+          status: 'active',
+          plainExplain: 'Nhận ra cụm "văn miếu" thuộc nhóm Tâm linh / Di tích; người dùng không nêu thêm quận hay giới hạn giá.',
+          plainInput: ['Câu gốc: "Tìm Văn Miếu Quốc Tử Giám"'],
+          plainOutput: [
+            'Loại hình nhận diện: Tâm linh',
+            'Quận / Giá / Món ăn: Không giới hạn thêm'
+          ],
+          input: { message: 'Tìm Văn Miếu Quốc Tử Giám' },
+          output: { category: 'tam-linh', location: null, budget_max: null }
+        },
+        {
+          pillarId: 'm5',
+          status: 'active',
+          plainExplain: 'Nhánh tìm kiếm lai phát hiện cụm tên riêng >= 3 từ khớp chính xác với tên "Văn Miếu - Quốc Tử Giám"! Vì chỉ có tiêu chí hợp ý nên tỷ trọng dồn thành 100%, đưa Văn Miếu lên thẳng Hạng 1 (tránh bị trôi do đoạn mô tả dài).',
+          plainInput: ['Từ khóa truy vấn + toàn bộ 1.691 địa điểm'],
+          plainOutput: [
+            'Nhánh khớp tên riêng: Bắt trúng "Văn Miếu - Quốc Tử Giám"',
+            'Khóa sắp xếp ưu tiên đẩy địa điểm trùng tên đứng ngay vị trí Top 1',
+            'Tỷ trọng xếp hạng tự chia lại: 100% theo độ hợp ý'
+          ],
+          input: { vector_top_k: 50, exact_match: 'văn miếu quốc tử giám' },
+          output: { top_1: 'Văn Miếu - Quốc Tử Giám', ndcg_at_5: 1.0 }
+        },
+        {
+          pillarId: 'm6',
+          status: 'done',
+          plainExplain: 'Gemini viết phần giới thiệu ngắn gọn kèm giờ mở cửa & giá vé từ hồ sơ thật, Web đặt thẻ Văn Miếu ngay đầu tiên.',
+          plainInput: ['Hồ sơ thật: Văn Miếu - Quốc Tử Giám (Đống Đa)'],
+          plainOutput: [
+            'Câu trả lời chuẩn xác theo dữ liệu thật của nhóm',
+            'Vị trí số 1 trên màn hình chắc chắn là Văn Miếu - Quốc Tử Giám'
+          ],
+          input: { shortlist_top1: 'Văn Miếu - Quốc Tử Giám' },
+          output: { ui_rank_1: 'Văn Miếu - Quốc Tử Giám', verified: true }
+        }
       ]
     },
     street_trap: {
@@ -255,13 +423,49 @@ window.PipelineSimulator = (function () {
       query: 'Tìm quán ăn ngon ở Chùa Láng dưới 100k',
       metaFlags: { prefActive: false, locActive: true, budActive: true },
       steps: [
-        { station: 1, status: 'active', explain: 'Nhận câu hỏi chứa bẫy kinh điển: phố "Chùa Láng" có chứa chữ "Chùa".', input: { message: 'Tìm quán ăn ngon ở Chùa Láng dưới 100k' }, output: { validated: true } },
-        { station: 2, status: 'active', explain: 'Định tuyến location_search.', input: { text: 'tìm quán ăn ngon ở chùa láng dưới 100k' }, output: { route: 'location_search' } },
-        { station: 3, status: 'active', explain: 'extract_district() bắt "chùa láng" -> Quận "Đống Đa". _strip_category_false_positives() xóa tạm cụm "chùa láng" trước khi xét danh mục -> không bị nhầm tam-linh mà bắt đúng "quán ăn" -> "an-uong".', input: { raw: 'Tìm quán ăn ngon ở Chùa Láng dưới 100k' }, output: { sanitized_for_cat: 'tìm quán ăn ngon ở   dưới 100k', category: 'an-uong', location: 'Đống Đa', budget_max: 100000, budget_exclusive: true } },
-        { station: 4, status: 'active', explain: 'Truy vấn ChromaDB với normalized_category_code="an-uong", district="Đống Đa", price_max < 100000.', input: { where: { category: 'an-uong', district: 'Đống Đa', price_max_lt: 100000 } }, output: { chroma_hits: 50 } },
-        { station: 5, status: 'active', explain: 'Vì không có sở thích/món ăn, W_active = 0.40 + 0.20 + 0.15 = 0.75 -> Trọng số tái chuẩn hóa: 53.3% / 0% / 26.7% / 20.0%.', input: { active_weights: { sem: 0.533, loc: 0.267, bud: 0.200 } }, output: { selected_count: 5 } },
-        { station: 6, status: 'active', explain: 'Gemini tóm tắt Top-3 quán ăn ở khu vực Chùa Láng / Đống Đa.', input: { shortlist_count: 3 }, output: { answer: 'Quanh khu vực Chùa Láng, Đống Đa bạn có thể ghé...' } },
-        { station: 7, status: 'done', explain: 'Kiểm chứng hợp lệ và hiển thị các quán ăn đúng quận Đống Đa, giá < 100k.', input: { check: 'no_hallucination' }, output: { status: 'success', cards: 3 } }
+        {
+          pillarId: 'm3',
+          status: 'active',
+          plainExplain: 'Tiếp nhận câu hỏi chứa bẫy kinh điển ở Hà Nội: tên phố "Chùa Láng" có chữ "Chùa".',
+          plainInput: ['Tin nhắn: "Tìm quán ăn ngon ở Chùa Láng dưới 100k"'],
+          plainOutput: ['Chuyển xuống Mảng 4 gỡ bẫy'],
+          input: { message: 'Tìm quán ăn ngon ở Chùa Láng dưới 100k' },
+          output: { route: 'location_search' }
+        },
+        {
+          pillarId: 'm4',
+          status: 'active',
+          plainExplain: 'Trước tiên nhận diện phố "Chùa Láng" nằm ở quận Đống Đa. Sau đó TẠM XÓA chữ "chùa láng" khỏi câu trước khi đoán loại hình — nhờ vậy không bị tưởng nhầm là đi lễ chùa mà nhận đúng là tìm Quán ăn!',
+          plainInput: ['Câu chứa chữ nhạy cảm: "... quán ăn ... Chùa Láng ... dưới 100k"'],
+          plainOutput: [
+            'Quận tách được trước: Đống Đa (từ phố Chùa Láng)',
+            'Đã tẩy tạm chữ "chùa láng" -> Loại hình chuẩn xác: Ẩm thực (Quán ăn), KHÔNG phải Tâm linh!',
+            'Ngân sách: Nhỏ hơn hẳn 100.000đ'
+          ],
+          input: { raw: 'Tìm quán ăn ngon ở Chùa Láng dưới 100k' },
+          output: { sanitized_for_cat: 'tìm quán ăn ngon ở   dưới 100k', category: 'an-uong', location: 'Đống Đa', budget_max: 100000, budget_exclusive: true }
+        },
+        {
+          pillarId: 'm5',
+          status: 'active',
+          plainExplain: 'Tìm các quán ăn ở quận Đống Đa dưới 100k (thậm chí sửa cả lỗi 17 quán ở Chùa Láng từng bị web nguồn gán nhầm làm chùa), chấm điểm theo 3 tiêu chí đang bật (53,3% hợp ý + 26,7% quận + 20% giá).',
+          plainInput: ['Điều kiện: Ẩm thực + Đống Đa + < 100.000đ'],
+          plainOutput: [
+            'Không trộn bất kỳ ngôi chùa thật nào vào danh sách',
+            'Chọn ra 5 quán ăn hợp túi tiền nhất quanh khu Chùa Láng / Đống Đa'
+          ],
+          input: { where: { category: 'an-uong', district: 'Đống Đa', price_max_lt: 100000 } },
+          output: { selected_count: 5, active_weights: { sem: 0.533, loc: 0.267, bud: 0.200 } }
+        },
+        {
+          pillarId: 'm6',
+          status: 'done',
+          plainExplain: 'Gemini viết câu trả lời gợi ý quán ăn ở Chùa Láng, Web hiển thị các thẻ quán ăn sạch ở Đống Đa dưới 100k.',
+          plainInput: ['Top-3 quán ăn ở Chùa Láng / Đống Đa'],
+          plainOutput: ['Khách nhận đúng danh sách quán ăn bình dân ở Chùa Láng chứ không phải gợi ý đi lễ chùa'],
+          input: { shortlist_count: 3 },
+          output: { status: 'success', cards: 3 }
+        }
       ]
     },
     hus_clarify: analyzeVietnameseQueryLive('Tìm quán cafe yên tĩnh học bài gần HUS'),
@@ -326,7 +530,11 @@ window.PipelineSimulator = (function () {
     updateAttentionView();
     if (window.renderMathInElement) {
       window.renderMathInElement(container, {
-        delimiters: [{ left: '$', right: '$', display: false }]
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false }
+        ],
+        throwOnError: false
       });
     }
   }
@@ -342,45 +550,59 @@ window.PipelineSimulator = (function () {
     return `
       <div class="sim-box" id="sim-pipeline-box">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
-          <h3 style="margin:0;">1. Live Vietnamese NLU Sandbox &amp; Đường ống 7 trạm Modular RAG</h3>
-          <span class="m-chip m-binh"><span class="m-dot"></span>Chạy mô phỏng trực tiếp trên trình duyệt</span>
+          <h3 style="margin:0;">Thử gõ 1 câu hỏi và xem dữ liệu đi qua 4 Mảng Online (Mảng 3 → Mảng 6)</h3>
+          <span class="m-chip m-binh"><span class="m-dot"></span>Chạy mô phỏng trực tiếp bằng tiếng Việt dễ hiểu</span>
         </div>
         <p style="margin:6px 0 10px; color:var(--text-secondary); font-size:13.5px;">
-          Chọn kịch bản mẫu hoặc <strong>tự gõ bất kỳ câu hỏi tiếng Việt nào</strong> (thử bẫy <em>Chùa Láng</em>, <em>Hàng Cháo</em>, <em>gần HUS</em>, <em>trời mưa dưới 50k</em>) để xem dữ liệu biến hình qua 7 trạm và tự đồng bộ sang sa bàn Recommender bên dưới.
+          Chọn câu hỏi mẫu hoặc <strong>tự gõ câu bất kỳ</strong> (thử <em>"quán ăn ở Chùa Láng dưới 80k"</em>, <em>"cafe gần HUS"</em>, <em>"trời mưa ăn cháo sườn Cầu Giấy"</em>) rồi bấm từng Mảng để xem nó làm gì.
         </p>
 
         <div class="live-sandbox-bar">
           <input id="sim-live-input" class="live-query-input" type="text"
                  value="Trời mưa tìm quán phở bò ở Đống Đa dưới 60k"
                  placeholder="Nhập thử câu hỏi: VD Trời mưa tìm quán ăn ở Chùa Láng dưới 80k..." />
-          <button type="button" class="btn btn-primary" id="sim-run-live-btn">Chạy câu hỏi này</button>
-          <button type="button" class="btn" id="sim-sync-rank-btn">Đồng bộ sang Sa bàn Ranker</button>
+          <button type="button" class="btn btn-primary" id="sim-run-live-btn">Chạy thử câu này</button>
+          <button type="button" class="btn" id="sim-sync-rank-btn">Thử kéo công thức ở Lab Mảng 5 (GĐ3) →</button>
         </div>
 
         <div class="sim-controls">
           <select id="sim-scenario-select" class="member-select">
             ${scenarioOptions}
-            <option value="custom_live">Kịch bản tự nhập (Live Sandbox)</option>
+            <option value="custom_live">Câu hỏi bạn vừa tự gõ</option>
           </select>
           <button type="button" class="btn btn-primary" id="sim-play-btn">Chạy tự động</button>
-          <button type="button" class="btn" id="sim-prev-btn">Bước trước</button>
-          <button type="button" class="btn btn-accent" id="sim-next-btn">Bước tiếp</button>
-          <button type="button" class="btn" id="sim-reset-btn">Đặt lại</button>
+          <button type="button" class="btn" id="sim-prev-btn">Lùi lại</button>
+          <button type="button" class="btn btn-accent" id="sim-next-btn">Sang Mảng tiếp</button>
+          <button type="button" class="btn" id="sim-reset-btn">Về từ đầu</button>
         </div>
 
-        <div id="sim-query-banner" style="padding:10px 14px; background:var(--surface-alt); border:1px solid var(--hairline); border-radius:var(--radius-md); font-weight:500; margin-bottom:10px;"></div>
+        <div id="sim-query-banner" style="padding:10px 14px; background:var(--surface-alt); border:1px solid var(--hairline); border-radius:var(--radius-md); font-weight:600; margin-bottom:10px;"></div>
         <div class="pipeline-track" id="sim-pipeline-track"></div>
-        <div id="sim-step-explain" class="layer-deep" style="margin-top:12px;"></div>
-        <div class="sim-inspector">
-          <div>
-            <strong style="font-size:13px;">Dữ liệu đầu vào trạm này (Input)</strong>
-            <pre id="sim-input-json"></pre>
+        <div id="sim-step-explain" class="layer-analogy" style="margin-top:12px;"></div>
+        <div class="sim-plain-grid">
+          <div class="sim-plain-card">
+            <strong>Đầu vào của Mảng này (Nhận gì vào?)</strong>
+            <ul id="sim-plain-in" class="sim-bullet-list"></ul>
           </div>
-          <div>
-            <strong style="font-size:13px;">Dữ liệu đầu ra trạm này (Output)</strong>
-            <pre id="sim-output-json"></pre>
+          <div class="sim-plain-card">
+            <strong>Kết quả sau khi Mảng này xử lý (Đưa gì ra?)</strong>
+            <ul id="sim-plain-out" class="sim-bullet-list"></ul>
           </div>
         </div>
+
+        <details class="tech-json-details">
+          <summary>Xem dữ liệu JSON nội bộ trong code Python (dành cho lúc học sâu ở Giai đoạn 2/3)</summary>
+          <div class="sim-inspector" style="margin-top:10px;">
+            <div>
+              <strong style="font-size:12.5px;">Input kỹ thuật</strong>
+              <pre id="sim-input-json"></pre>
+            </div>
+            <div>
+              <strong style="font-size:12.5px;">Output kỹ thuật</strong>
+              <pre id="sim-output-json"></pre>
+            </div>
+          </div>
+        </details>
       </div>
     `;
   }
@@ -388,7 +610,10 @@ window.PipelineSimulator = (function () {
   function renderRecommenderBox() {
     return `
       <div class="sim-box" id="sim-ranker-box">
-        <h3 style="margin-top:0;">2. Sa bàn Tái chuẩn hóa Trọng số động &amp; Xếp hạng (<code>Recommender.rank</code>)</h3>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">
+          <h3 style="margin:0;">1. Phòng Lab Mảng 5: Tái chuẩn hóa Trọng số động &amp; Xếp hạng (<code>Recommender.rank</code>)</h3>
+          <span class="pillar-chip p5">Lab cho Mảng 5</span>
+        </div>
         <p style="margin:0 0 12px; color:var(--text-secondary); font-size:13.5px;">
           Tắt/bật các tiêu chí người dùng không nhắc tới để quan sát công thức
           $\\tilde{w}_c = \\frac{\\mathbb{I}_c w_c}{W_{\\text{active}}}$ tự động chia lại trọng số sao cho tổng luôn bằng <strong>100%</strong>.
@@ -436,9 +661,12 @@ window.PipelineSimulator = (function () {
 
   function renderHnswBox() {
     return `
-      <div class="sim-box">
-        <h3 style="margin-top:0;">3. Đồ thị HNSW 3 tầng &amp; Cosine $\\rightarrow S_{\\text{sem}}$</h3>
-        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
+      <div class="sim-box" id="sim-hnsw-box">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">
+          <h3 style="margin:0;">2. Đồ thị HNSW 3 tầng &amp; Cosine $\\rightarrow S_{\\text{sem}}$</h3>
+          <span class="pillar-chip p2">Lab cho Mảng 2</span>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">
           Bấm nhảy từng bước để xem truy vấn nhảy từ Tầng 2 (thưa, nhảy bước dài) xuống Tầng 0 (đặc 1.691 điểm) trong $O(\\log N)$.
         </p>
         <div class="sim-controls" style="margin:8px 0 12px;">
@@ -491,9 +719,12 @@ window.PipelineSimulator = (function () {
 
   function renderAttentionMoeBox() {
     return `
-      <div class="sim-box">
-        <h3 style="margin-top:0;">4. Self-Attention &amp; Sparse MoE (Gemini Flash-Lite)</h3>
-        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
+      <div class="sim-box" id="sim-attn-box">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">
+          <h3 style="margin:0;">3. Self-Attention &amp; Sparse MoE (Gemini Flash-Lite)</h3>
+          <span class="pillar-chip p6">Lab cho Mảng 2 &amp; 6</span>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">
           Bấm vào một từ để xem trọng số chú ý $\\alpha_{ij}$ dồn về các từ liên quan và cổng Router $G(x)$ kích hoạt <strong>Top-2 Expert</strong>.
         </p>
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;" id="attn-tokens-row">
@@ -531,7 +762,7 @@ window.PipelineSimulator = (function () {
       SCENARIOS.custom_live = analyzeVietnameseQueryLive(liveInput.value);
       currentScenarioKey = 'custom_live';
       sel.value = 'custom_live';
-      currentStepIdx = 2;
+      currentStepIdx = SCENARIOS.custom_live.steps[1].status === 'skipped' ? 0 : 1;
       syncFlagsFromScenario(SCENARIOS.custom_live);
       updatePipelineView();
     };
@@ -645,26 +876,37 @@ window.PipelineSimulator = (function () {
     if (btn) btn.textContent = 'Chạy tự động';
   }
 
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   function updatePipelineView() {
     const scen = SCENARIOS[currentScenarioKey] || SCENARIOS.rain_porridge;
-    const stepData = scen.steps[currentStepIdx];
+    const stepData = scen.steps[currentStepIdx] || scen.steps[0];
+    const activePillarMeta = ONLINE_PILLARS[currentStepIdx] || ONLINE_PILLARS[0];
+
     document.getElementById('sim-query-banner').innerHTML =
-      `Truy vấn: "${scen.query}" — <span style="color:var(--primary-ink);">Trạm ${stepData.station}/7: ${STATIONS[stepData.station - 1].title}</span>`;
+      `Câu hỏi thử: "${esc(scen.query)}" — <span style="color:var(--primary-ink);">Đang xem ${activePillarMeta.short}: ${activePillarMeta.title}</span>`;
 
     const track = document.getElementById('sim-pipeline-track');
-    track.innerHTML = STATIONS.map((st, idx) => {
+    track.innerHTML = ONLINE_PILLARS.map((pl, idx) => {
       const s = scen.steps[idx];
       let cls = '';
       if (idx === currentStepIdx) cls = 'active';
       else if (s.status === 'skipped') cls = 'skipped';
       else if (idx < currentStepIdx) cls = 'done';
       return `
-        <div class="pipe-station ${cls}" data-step-idx="${idx}">
-          <div class="station-idx">Trạm 0${st.id}</div>
-          <div class="station-title">${st.title}</div>
-          <div class="station-file">${st.file.split(' / ').join('<br>')}</div>
-          <small style="display:block; margin-top:4px; color:var(--text-muted); font-size:11px;">${st.owner}</small>
-        </div>
+        <button type="button" class="pipe-station ${pl.accent} ${cls}" data-step-idx="${idx}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:4px;">
+            <span class="pillar-chip ${pl.accent}">${pl.short}</span>
+            <span style="font-size:11px; color:var(--text-muted);">${s.status === 'skipped' ? 'Bỏ qua' : idx === currentStepIdx ? 'Đang xem' : idx < currentStepIdx ? 'Đã xong' : 'Chờ'}</span>
+          </div>
+          <div class="station-title">${pl.title}</div>
+          <small style="display:block; margin-top:4px; color:var(--text-muted); font-size:11.5px;">${pl.owner}</small>
+        </button>
       `;
     }).join('');
 
@@ -677,9 +919,15 @@ window.PipelineSimulator = (function () {
     });
 
     document.getElementById('sim-step-explain').innerHTML = `
-      <span class="layer-title">Trạm ${stepData.station}: ${STATIONS[stepData.station - 1].title} · Phụ trách: ${STATIONS[stepData.station - 1].owner}</span>
-      <div>${stepData.explain}</div>
+      <span class="layer-title">${activePillarMeta.short}: ${activePillarMeta.title} · Phụ trách: ${activePillarMeta.owner}</span>
+      <div>${esc(stepData.plainExplain)}</div>
     `;
+
+    const inList = document.getElementById('sim-plain-in');
+    const outList = document.getElementById('sim-plain-out');
+    if (inList) inList.innerHTML = (stepData.plainInput || []).map((t) => `<li>${esc(t)}</li>`).join('');
+    if (outList) outList.innerHTML = (stepData.plainOutput || []).map((t) => `<li>${esc(t)}</li>`).join('');
+
     document.getElementById('sim-input-json').textContent = JSON.stringify(stepData.input, null, 2);
     document.getElementById('sim-output-json').textContent = JSON.stringify(stepData.output, null, 2);
   }
@@ -723,7 +971,7 @@ window.PipelineSimulator = (function () {
       </div>
     `;
     if (window.renderMathInElement) {
-      window.renderMathInElement(box, { delimiters: [{ left: '$', right: '$', display: false }] });
+      window.renderMathInElement(box, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false });
     }
   }
 
@@ -762,7 +1010,7 @@ window.PipelineSimulator = (function () {
       ${cosVal < 0 ? '<br><span style="color:var(--danger);">Góc > 90° (cos âm): hàm clamp kéo S_sem về 0.0000 để không bị âm.</span>' : ''}
     `;
     if (window.renderMathInElement) {
-      window.renderMathInElement(document.getElementById('cos-calc-readout'), { delimiters: [{ left: '$', right: '$', display: false }] });
+      window.renderMathInElement(document.getElementById('cos-calc-readout'), { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false });
     }
   }
 

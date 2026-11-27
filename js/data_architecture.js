@@ -9,7 +9,15 @@ window.APP_DATA.members = [
     github: 'binhlee1910',
     role: 'Đại diện nhóm / Founder',
     badgeClass: 'm-binh',
+    pillars: ['m1', 'm3', 'm4', 'm5', 'm6'],
+    pillarBadgeText: 'Mảng 4, 5, 6 (+ lõi Mảng 1, 3)',
     summary: 'Kiến trúc tổng thể Modular RAG, bộ hiểu ngôn ngữ tiếng Việt tất định, xếp hạng đa tiêu chí, bộ nhớ hội thoại, tích hợp Google Gemini + chống ảo giác và hoàn thiện báo cáo LaTeX.',
+    plainWork: [
+      'Thiết kế khung dữ liệu sạch & bộ nhớ giúp bot nhớ mạch trò chuyện nhiều câu liên tiếp.',
+      'Viết bộ hiểu câu hỏi tiếng Việt (tự tách quận, giá tiền, món ăn, thời tiết) chạy ngay trên máy.',
+      'Viết bộ lọc quán đạt chuẩn, chấm điểm chọn Top-5 và nối Google Gemini kèm chốt kiểm tra chống bịa.'
+    ],
+    plainTools: ['Python (Xử lý logic)', 'Bộ hiểu tiếng Việt', 'Lọc & Xếp hạng quán', 'Google Gemini API', 'LaTeX (Báo cáo)'],
     files: [
       'project/bot/CONTRACTS.md',
       'project/bot/src/chatbot/schemas.py',
@@ -39,7 +47,15 @@ window.APP_DATA.members = [
     github: '24002015-art',
     role: 'Thành viên (ChromaDB & Fullstack Web)',
     badgeClass: 'm-huan',
+    pillars: ['m2', 'm3'],
+    pillarBadgeText: 'Mảng 2 & Giao diện Web (Mảng 3)',
     summary: 'Xây dựng kho vector ChromaDB, tầng nhúng ngữ nghĩa đa ngôn ngữ MiniLM-L12-v2, script lập chỉ mục và toàn bộ ứng dụng Web Flask (Backend REST API + Frontend HTML/CSS/JS) cùng Slide thuyết trình.',
+    plainWork: [
+      'Biến 1.691 địa điểm thành dữ liệu tìm kiếm theo ý nghĩa lưu trong kho ChromaDB.',
+      'Xây dựng máy chủ Web Flask và giao diện chat hoàn chỉnh (bộ lọc quận, loại, thẻ quán, lịch sử).',
+      'Xử lý tối ưu khởi động trên Windows & thiết kế bộ Slide trình chiếu bảo vệ đồ án.'
+    ],
+    plainTools: ['MiniLM (Hiểu nghĩa câu)', 'ChromaDB (Kho tìm kiếm)', 'Flask (Máy chủ Web)', 'HTML / CSS / JavaScript', 'Slide thuyết trình'],
     files: [
       'project/bot/src/chatbot/embedding.py',
       'project/bot/src/chatbot/chroma_manager.py',
@@ -67,7 +83,15 @@ window.APP_DATA.members = [
     github: 'Hieuuongfami',
     role: 'Thành viên (Crawler 1 & Tiền xử lý)',
     badgeClass: 'm-thieu',
+    pillars: ['m1'],
+    pillarBadgeText: 'Mảng 1 (Cào ẩm thực & Làm sạch)',
     summary: 'Thu thập dữ liệu ẩm thực & đồ uống tại 12 quận (crawler_1: 298 URL -> 1.375 địa điểm), xây dựng pipeline tiền xử lý hợp nhất, khử trùng lặp và chuẩn hóa schema 14 trường (1.691 địa điểm) cùng tài liệu project/README.md.',
+    plainWork: [
+      'Thu thập tự động 1.375 quán ăn & quán nước từ 298 trang review trải khắp 12 quận Hà Nội.',
+      'Gộp chung với dữ liệu vui chơi thành 1.692 bản ghi thô, lọc bỏ 1 bản trùng thành đúng 1.691 địa điểm sạch.',
+      'Làm sạch chữ tiếng Việt, chia 7 nhóm địa điểm, thêm từ khóa tìm kiếm & viết tài liệu hướng dẫn.'
+    ],
+    plainTools: ['Selenium (Cào web tự động)', 'BeautifulSoup (Bóc tách HTML)', 'Làm sạch chữ tiếng Việt', 'Khử trùng lặp dữ liệu'],
     files: [
       'project/crawler/crawler_1/crawl_food_details.py',
       'project/crawler/crawler_1/packages/selenium_handler.py',
@@ -93,7 +117,15 @@ window.APP_DATA.members = [
     github: '24002007-droid',
     role: 'Thành viên (Crawler 2 & Kiểm thử 187 ca)',
     badgeClass: 'm-dhieu',
+    pillars: ['m1', 'm6'],
+    pillarBadgeText: 'Mảng 1 (Cào vui chơi) & Mảng 6 (Test 187 ca)',
     summary: 'Thu thập và chuẩn hóa dữ liệu tham quan, vui chơi giải trí, di tích lịch sử, tâm linh, ngoài trời & thể thao tại 12 quận (crawler_2: 25 URL -> 317 địa điểm) và thực thi đánh giá toàn hệ thống trên 187 kịch bản.',
+    plainWork: [
+      'Thu thập 317 điểm vui chơi, di tích lịch sử, chùa, công viên & thể thao từ 25 trang du lịch Hà Nội.',
+      'Tự động phân loại chỗ nào phù hợp Trong nhà / Ngoài trời để phục vụ tìm theo thời tiết.',
+      'Chạy bộ kiểm thử tự động 187 kịch bản để tìm ra 22 lỗi ban đầu và xác nhận cả nhóm đã sửa về 0 lỗi.'
+    ],
+    plainTools: ['Selenium (Cào web tự động)', 'Lọc địa điểm tham quan', 'Pytest / Unittest (187 ca)', 'Đo lường độ chính xác'],
     files: [
       'project/crawler/crawler_2/crawl_category_links.py',
       'project/crawler/crawler_2/crawl_attraction_details.py',
@@ -118,10 +150,10 @@ window.APP_DATA.members = [
 
 window.APP_DATA.overview = {
   kpis: [
-    { value: '1.691', label: 'Địa điểm sạch (14 trường)', sub: 'Từ 1.375 (crawler_1) + 317 (crawler_2) - 1 trùng lặp' },
-    { value: '384 chiều', label: 'Vector nhúng đa ngôn ngữ', sub: 'paraphrase-multilingual-MiniLM-L12-v2 (L2-normalized)' },
-    { value: '183 / 187', label: 'Ca kiểm thử đạt (0 lỗi)', sub: '67 unittest + 120 baseline (4 skip có chủ đích)' },
-    { value: '0,9692', label: 'Chỉ số NDCG@5 đạt được', sub: 'Tăng từ 0,5270; Constraint Violation Rate = 0,0000' }
+    { value: '1.691', label: 'Địa điểm thật ở Hà Nội', sub: 'Gồm 1.375 quán ăn/cafe + 317 điểm chơi/di tích, phủ đủ 12 quận' },
+    { value: '6 Mảng', label: 'Khối chức năng rõ ràng', sub: '2 mảng chuẩn bị kho dữ liệu + 4 mảng xử lý khi khách chat' },
+    { value: '183 / 187', label: 'Kịch bản kiểm thử đạt', sub: '0 lỗi sau khi sửa sạch 22 lỗi; 4 ca bỏ qua có chủ đích' },
+    { value: '0% vi phạm', label: 'Ràng buộc quận, giá & món', sub: 'Không trả quán vượt ngân sách hay tự bịa thông tin ngoài kho' }
   ],
   problemSimple: [
     {

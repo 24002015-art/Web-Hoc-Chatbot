@@ -1,13 +1,21 @@
-// Học phần 08: Phòng Thi Thử Vấn Đáp (Random Quiz, Đồng hồ bấm giờ, Flashcard & Checklist)
+// Phòng Thi Thử Vấn Đáp (Đồng bộ bộ lọc Thành viên toàn cục, Bấm giờ 60s & Flashcard theo 6 Mảng)
 window.VivaTrainer = (function () {
   const STORAGE_KEY = 'hanoi_explorer_study_mastered_v1';
+  const MEMBER_NAMES = {
+    binh: 'Lê Phú Bình',
+    huan: 'Phạm Ngọc Huân',
+    thieu: 'Hà Trung Hiếu',
+    dhieu: 'Lê Duy Hiếu'
+  };
 
   let masteredIds = new Set();
+  let ownerFilter = 'all';
   let currentPool = [];
   let currentIndex = 0;
   let answerRevealed = false;
   let timerSeconds = 60;
   let timerHandle = null;
+  let rootContainer = null;
 
   function loadMastered() {
     try {
@@ -34,19 +42,18 @@ window.VivaTrainer = (function () {
     const pct = total ? Math.round((count / total) * 100) : 0;
     const txt = document.getElementById('viva-progress-text');
     const fill = document.getElementById('viva-progress-fill');
-    if (txt) txt.textContent = `${count} / ${total} (${pct}%)`;
+    if (txt) txt.textContent = `${count} / ${total} câu (${pct}%)`;
     if (fill) fill.style.width = `${pct}%`;
   }
 
-  function buildPool(filterCat, filterOwner, onlyUnmastered) {
+  function buildPool(filterCat, onlyUnmastered) {
     const all = window.APP_DATA.vivaQuestions || [];
     currentPool = all.filter((item) => {
       if (filterCat !== 'all' && item.category !== filterCat) return false;
-      if (filterOwner !== 'all' && item.owner !== filterOwner) return false;
+      if (ownerFilter !== 'all' && item.owner !== ownerFilter) return false;
       if (onlyUnmastered && masteredIds.has(item.id)) return false;
       return true;
     });
-    if (currentPool.length === 0) currentPool = [...all];
     for (let i = currentPool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [currentPool[i], currentPool[j]] = [currentPool[j], currentPool[i]];
@@ -55,10 +62,21 @@ window.VivaTrainer = (function () {
     answerRevealed = false;
   }
 
+  function updateOwnerBadge() {
+    const badge = document.getElementById('tr-owner-badge');
+    if (!badge) return;
+    if (ownerFilter === 'all') {
+      badge.innerHTML = `<span class="tech-pill">Đang ôn: Cả nhóm aespa</span>`;
+    } else {
+      badge.innerHTML = `<span class="m-chip m-${ownerFilter}"><span class="m-dot"></span>Đang lọc theo: ${MEMBER_NAMES[ownerFilter] || ownerFilter}</span>`;
+    }
+  }
+
   function mount(container) {
+    rootContainer = container;
     loadMastered();
     updateProgressBar();
-    buildPool('all', 'all', false);
+    buildPool('all', false);
 
     const catOptions = (window.APP_DATA.vivaCategories || [])
       .map((c) => `<option value="${c.id}">${c.label}</option>`)
@@ -66,16 +84,12 @@ window.VivaTrainer = (function () {
 
     container.innerHTML = `
       <div class="sim-box">
-        <h3 style="margin-top:0;">Phòng thi thử vấn đáp &amp; Flashcard tương tác</h3>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
+          <h3 style="margin:0;">Phòng thi thử vấn đáp &amp; Flashcard 60 giây</h3>
+          <div id="tr-owner-badge"></div>
+        </div>
         <div class="sim-controls">
-          <select id="tr-cat-filter" class="member-select">${catOptions}</select>
-          <select id="tr-owner-filter" class="member-select">
-            <option value="all">Hỏi tất cả câu (Cả nhóm)</option>
-            <option value="binh">Tập trung phần Lê Phú Bình</option>
-            <option value="huan">Tập trung phần Phạm Ngọc Huân</option>
-            <option value="thieu">Tập trung phần Hà Trung Hiếu</option>
-            <option value="dhieu">Tập trung phần Lê Duy Hiếu</option>
-          </select>
+          <select id="tr-cat-filter" class="member-select" aria-label="Chọn Mảng để ôn thi thử">${catOptions}</select>
           <label style="font-size:13px; font-weight:500;">
             <input type="checkbox" id="tr-only-unmastered" /> Chỉ bốc câu chưa thuộc
           </label>
@@ -97,59 +111,44 @@ window.VivaTrainer = (function () {
           </div>
         </div>
       </div>
-
-      <div class="card">
-        <h3>Checklist 8 điểm bắt buộc nhớ trước giờ thuyết trình (07/12/2026 · Phòng 508-T5)</h3>
-        <div class="grid-2" style="margin-top:10px; font-size:13.5px;">
-          <div>
-            <ul style="margin:0; padding-left:18px;">
-              <li><strong>Đúng con số dữ liệu:</strong> 298 URL (1.375 quán ăn/nước) + 25 URL (317 điểm vui chơi/di tích) = 1.692 bản ghi thô $\\rightarrow$ khử 1 trùng $\\rightarrow$ <strong>1.691 địa điểm chuẩn 14 trường</strong>.</li>
-              <li><strong>Đúng 7 mã danh mục &amp; 12 quận:</strong> <code>an-uong</code> (1.077), <code>ca-phe</code> (303), <code>tam-linh</code> (83), <code>ngoai-troi</code> (73), <code>di-tich</code> (71), <code>giai-tri</code> (64), <code>the-thao</code> (20).</li>
-              <li><strong>Đúng 17 xung đột thể loại:</strong> Quán trên phố mang tên tâm linh ("Chùa Láng"...) được <code>data_loader</code> sửa về <code>normalized_category_code</code> và phạt <code>x 0.95</code> ở Recommender.</li>
-              <li><strong>Đúng giới hạn minh bạch:</strong> <code>coordinates_verified = False</code> toàn tập $\\rightarrow$ <code>itinerary = null</code>; <code>/api/weather = unavailable</code>; 776 quán địa chỉ chỉ tới cấp quận.</li>
-            </ul>
-          </div>
-          <div>
-            <ul style="margin:0; padding-left:18px;">
-              <li><strong>Đúng thông số Vector &amp; RAG:</strong> Model <code>paraphrase-multilingual-MiniLM-L12-v2</code> (384d, $L_2$-norm), ChromaDB HNSW cosine, truy xuất $k=50$, xếp hạng top-5, prompt Gemini top-3 (<code>temp=0.2</code>).</li>
-              <li><strong>Đúng công thức trọng số:</strong> $(0.40, 0.25, 0.20, 0.15)$ tái chuẩn hóa theo tiêu chí đang bật; khóa sắp xếp ưu tiên <code>Khớp tên địa điểm</code>.</li>
-              <li><strong>Đúng số liệu 187 ca:</strong> 120 baseline (92 dev + 28 holdout) + 67 unittest = <strong>183 Đạt, 0 Lỗi, 4 Skip có chủ đích</strong> (GG-13..15, RT-19). 22 lỗi ban đầu đã sửa hết.</li>
-              <li><strong>Đúng lý do Precision@5 = 0,2000:</strong> Vì là bài toán tìm 1 đích danh trong top 5 nên $0,2000 = 1/5$ chính là trần tuyệt đối ($Recall@5=1,0000$, $NDCG@5=0,9692$).</li>
-            </ul>
-          </div>
-        </div>
-      </div>
     `;
 
+    updateOwnerBadge();
     bindEvents(container);
     renderCard();
   }
 
+  function refreshFromControls() {
+    if (!rootContainer) return;
+    const catEl = rootContainer.querySelector('#tr-cat-filter');
+    const unmEl = rootContainer.querySelector('#tr-only-unmastered');
+    const cat = catEl ? catEl.value : 'all';
+    const unm = unmEl ? unmEl.checked : false;
+    updateOwnerBadge();
+    buildPool(cat, unm);
+    resetTimer();
+    renderCard();
+  }
+
   function bindEvents(container) {
-    const refreshPool = () => {
-      const cat = container.querySelector('#tr-cat-filter').value;
-      const owner = container.querySelector('#tr-owner-filter').value;
-      const unm = container.querySelector('#tr-only-unmastered').checked;
-      buildPool(cat, owner, unm);
-      resetTimer();
-      renderCard();
-    };
-    container.querySelector('#tr-cat-filter').addEventListener('change', refreshPool);
-    container.querySelector('#tr-owner-filter').addEventListener('change', refreshPool);
-    container.querySelector('#tr-only-unmastered').addEventListener('change', refreshPool);
-    container.querySelector('#tr-shuffle-btn').addEventListener('click', refreshPool);
+    container.querySelector('#tr-cat-filter').addEventListener('change', refreshFromControls);
+    container.querySelector('#tr-only-unmastered').addEventListener('change', refreshFromControls);
+    container.querySelector('#tr-shuffle-btn').addEventListener('click', refreshFromControls);
 
     container.querySelector('#tr-flip-btn').addEventListener('click', () => {
+      if (currentPool.length === 0) return;
       answerRevealed = !answerRevealed;
       renderCard();
     });
     container.querySelector('#tr-next-btn').addEventListener('click', () => {
+      if (currentPool.length === 0) return;
       currentIndex = (currentIndex + 1) % currentPool.length;
       answerRevealed = false;
       resetTimer();
       renderCard();
     });
     container.querySelector('#tr-prev-btn').addEventListener('click', () => {
+      if (currentPool.length === 0) return;
       currentIndex = (currentIndex - 1 + currentPool.length) % currentPool.length;
       answerRevealed = false;
       resetTimer();
@@ -210,7 +209,47 @@ window.VivaTrainer = (function () {
   function renderCard() {
     const stage = document.getElementById('tr-stage');
     const markBtn = document.getElementById('tr-mark-btn');
-    if (!stage || currentPool.length === 0) return;
+    if (!stage) return;
+
+    if (currentPool.length === 0) {
+      if (markBtn) {
+        markBtn.textContent = 'Đánh dấu đã thuộc';
+        markBtn.classList.remove('btn-accent');
+      }
+      stage.innerHTML = `
+        <div style="text-align:center; padding:18px 12px;">
+          <p style="margin:0 0 12px; color:var(--text-secondary);">
+            Không còn câu hỏi nào khớp bộ lọc hiện tại (theo Mảng đang chọn, thành viên hoặc mục "Chỉ bốc câu chưa thuộc").
+          </p>
+          <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="tr-reset-cat-btn">Xem tất cả Mảng của thành viên này</button>
+            <button type="button" class="btn" id="tr-reset-all-btn">Bỏ lọc &amp; ôn cả 28 câu</button>
+          </div>
+        </div>
+      `;
+      const rCat = stage.querySelector('#tr-reset-cat-btn');
+      const rAll = stage.querySelector('#tr-reset-all-btn');
+      if (rCat && rootContainer) {
+        rCat.addEventListener('click', () => {
+          rootContainer.querySelector('#tr-cat-filter').value = 'all';
+          rootContainer.querySelector('#tr-only-unmastered').checked = false;
+          refreshFromControls();
+        });
+      }
+      if (rAll && rootContainer) {
+        rAll.addEventListener('click', () => {
+          rootContainer.querySelector('#tr-cat-filter').value = 'all';
+          rootContainer.querySelector('#tr-only-unmastered').checked = false;
+          if (window.setActiveMember) window.setActiveMember('all');
+          else {
+            ownerFilter = 'all';
+            refreshFromControls();
+          }
+        });
+      }
+      return;
+    }
+
     const q = currentPool[currentIndex];
     const isMastered = masteredIds.has(q.id);
     if (markBtn) {
@@ -231,12 +270,12 @@ window.VivaTrainer = (function () {
       <h3 style="font-size:17px; font-weight:600; margin:6px 0 14px;">${fmt(q.q)}</h3>
       ${answerRevealed ? `
         <div class="editorial-split" style="gap:16px; border-top:1px solid var(--hairline); padding-top:14px;">
-          <div>
-            <span class="block-label" style="color:var(--ok);">Trả lời trực diện 30 giây</span>
+          <div class="layer-analogy" style="margin:0;">
+            <span class="layer-title">Trả lời trực diện 30 giây</span>
             <div style="font-size:14px;">${fmt(q.ans30s)}</div>
           </div>
-          <div class="editorial-col-side">
-            <span class="block-label block-label-accent">Đào sâu bản chất 2 phút (Công thức + Code + Số liệu)</span>
+          <div class="layer-deep" style="margin:0;">
+            <span class="layer-title">Đào sâu bản chất 2 phút (Công thức + Code + Số liệu)</span>
             <div style="font-size:13.5px; color:var(--text-secondary);">${fmt(q.ans2m)}</div>
           </div>
         </div>
@@ -251,7 +290,8 @@ window.VivaTrainer = (function () {
         delimiters: [
           { left: '$$', right: '$$', display: true },
           { left: '$', right: '$', display: false }
-        ]
+        ],
+        throwOnError: false
       });
     }
   }
@@ -266,5 +306,10 @@ window.VivaTrainer = (function () {
     saveMastered();
   }
 
-  return { mount, isMastered, toggleMastered, updateProgressBar };
+  function setOwnerFilter(memberId) {
+    ownerFilter = memberId || 'all';
+    refreshFromControls();
+  }
+
+  return { mount, isMastered, toggleMastered, setOwnerFilter, updateProgressBar };
 })();

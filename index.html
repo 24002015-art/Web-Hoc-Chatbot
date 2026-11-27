@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hanoi Explorer AI — Lộ Trình 3 Giai Đoạn Học &amp; Vấn Đáp Nhóm aespa</title>
+  <title>Hanoi Explorer AI — Học Theo 6 Mảng &amp; 3 Giai Đoạn (Nhóm aespa)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-family='sans-serif' font-size='30' font-weight='800' fill='white'%3EHA%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -16,21 +17,32 @@
 <body>
   <div id="mobile-overlay" class="mobile-overlay" aria-hidden="true"></div>
 
-  <!-- Sidebar điều hướng 3 Giai đoạn -->
-  <aside id="sidebar" class="sidebar" aria-label="Lộ trình 3 giai đoạn">
+  <!-- Sidebar điều hướng 3 Giai đoạn · 6 Mảng -->
+  <aside id="sidebar" class="sidebar" aria-label="Lộ trình 3 giai đoạn theo 6 Mảng">
     <div class="sidebar-brand">
       <div class="brand-kicker">MAT1206E · Nhóm aespa · VNU-HUS</div>
       <h1>Hanoi Explorer AI</h1>
-      <p>Học từ Zero qua 3 giai đoạn chống ngộp &amp; luyện vấn đáp chuyên sâu</p>
+      <p>Học từ Zero theo 6 Mảng thống nhất qua 3 Giai đoạn rõ ràng</p>
     </div>
 
     <div class="sidebar-progress-box">
-      <div class="progress-row">
-        <span>Tiến độ ôn vấn đáp</span>
-        <strong id="viva-progress-text" class="num-tabular">0 / 28 (0%)</strong>
+      <div class="progress-meter">
+        <div class="progress-row">
+          <span>Học 6 Mảng (GĐ2)</span>
+          <strong id="pillar-progress-text" class="num-tabular">0 / 6 Mảng</strong>
+        </div>
+        <div class="progress-track">
+          <div id="pillar-progress-fill" class="progress-fill progress-fill-s2" style="width: 0%"></div>
+        </div>
       </div>
-      <div class="progress-track">
-        <div id="viva-progress-fill" class="progress-fill" style="width: 0%"></div>
+      <div class="progress-meter">
+        <div class="progress-row">
+          <span>Ôn vấn đáp (GĐ3)</span>
+          <strong id="viva-progress-text" class="num-tabular">0 / 28 câu (0%)</strong>
+        </div>
+        <div class="progress-track">
+          <div id="viva-progress-fill" class="progress-fill progress-fill-s3" style="width: 0%"></div>
+        </div>
       </div>
     </div>
 
@@ -39,23 +51,23 @@
         <div class="nav-group-label"><span class="stage-pill-dot s1"></span>Giai đoạn 1 · Tổng quan</div>
         <a href="#sec-s1-overview" class="nav-item active" data-stage-target="1" data-section="sec-s1-overview">
           <span class="nav-step">1.1</span>
-          <span class="nav-copy"><strong>Đồ án &amp; 4 thành viên</strong><small>Ai làm gì, dùng công nghệ gì</small></span>
+          <span class="nav-copy"><strong>Đồ án &amp; 4 thành viên</strong><small>Ai làm mảng nào, dùng công nghệ gì</small></span>
         </a>
         <a href="#sec-s1-flow" class="nav-item" data-stage-target="1" data-section="sec-s1-flow">
           <span class="nav-step">1.2</span>
-          <span class="nav-copy"><strong>Luồng tổng quát &amp; 7 trạm</strong><small>Sơ đồ &amp; chạy thử câu hỏi</small></span>
+          <span class="nav-copy"><strong>Sơ đồ 6 Mảng &amp; Chạy thử</strong><small>2 mảng Offline + 4 mảng Online</small></span>
         </a>
       </div>
 
       <div class="nav-stage-group stage-g2">
-        <div class="nav-group-label"><span class="stage-pill-dot s2"></span>Giai đoạn 2 · Học tuần tự</div>
-        <a href="#sec-s2-concepts" class="nav-item" data-stage-target="2" data-section="sec-s2-concepts">
+        <div class="nav-group-label"><span class="stage-pill-dot s2"></span>Giai đoạn 2 · Học từng Mảng</div>
+        <a href="#sec-s2-pillars" class="nav-item" data-stage-target="2" data-section="sec-s2-pillars">
           <span class="nav-step">2.1</span>
-          <span class="nav-copy"><strong>28 khái niệm theo thứ tự</strong><small>6 chặng từ Crawler đến RAG</small></span>
+          <span class="nav-copy"><strong>Học từng Mảng (1 → 6)</strong><small>Lý thuyết dễ hiểu + File code kèm theo</small></span>
         </a>
-        <a href="#sec-s2-files" class="nav-item" data-stage-target="2" data-section="sec-s2-files">
+        <a href="#sec-s2-repo-docs" class="nav-item" data-stage-target="2" data-section="sec-s2-repo-docs">
           <span class="nav-step">2.2</span>
-          <span class="nav-copy"><strong>Giải phẫu thư mục &amp; file</strong><small>Từng file code trong GitHub</small></span>
+          <span class="nav-copy"><strong>Tài liệu chung &amp; Cây 32 file</strong><small>README, Rubrics, Báo cáo &amp; Tra cứu</small></span>
         </a>
       </div>
 
@@ -63,19 +75,19 @@
         <div class="nav-group-label"><span class="stage-pill-dot s3"></span>Giai đoạn 3 · Đào sâu &amp; Thi</div>
         <a href="#sec-s3-deep" class="nav-item" data-stage-target="3" data-section="sec-s3-deep">
           <span class="nav-step">3.1</span>
-          <span class="nav-copy"><strong>Bản chất Toán &amp; 3 Labs</strong><small>Ranker, HNSW, Attention</small></span>
+          <span class="nav-copy"><strong>12 Chuyên đề sâu &amp; 3 Labs</strong><small>Lý thuyết Toán trước, Lab kéo sau</small></span>
         </a>
         <a href="#sec-s3-eval" class="nav-item" data-stage-target="3" data-section="sec-s3-eval">
           <span class="nav-step">3.2</span>
-          <span class="nav-copy"><strong>Dữ liệu &amp; 187 ca kiểm thử</strong><small>22 lỗi đã sửa &amp; Metrics</small></span>
+          <span class="nav-copy"><strong>Dữ liệu 1.691 &amp; 187 ca</strong><small>22 lỗi đã sửa &amp; Chỉ số đo</small></span>
         </a>
         <a href="#sec-s3-viva" class="nav-item" data-stage-target="3" data-section="sec-s3-viva">
           <span class="nav-step">3.3</span>
-          <span class="nav-copy"><strong>28 câu hỏi vấn đáp sâu</strong><small>Trả lời 30s &amp; đào sâu 2 phút</small></span>
+          <span class="nav-copy"><strong>28 câu hỏi theo 6 Mảng</strong><small>Đáp án 30s &amp; Đào sâu 2 phút</small></span>
         </a>
         <a href="#sec-s3-trainer" class="nav-item" data-stage-target="3" data-section="sec-s3-trainer">
           <span class="nav-step">3.4</span>
-          <span class="nav-copy"><strong>Phòng thi thử &amp; Phao 1 trang</strong><small>Flashcard 60s &amp; Checklist</small></span>
+          <span class="nav-copy"><strong>Thi thử 60s &amp; Phao 1 trang</strong><small>Flashcard bấm giờ &amp; Checklist</small></span>
         </a>
       </div>
     </nav>
@@ -101,7 +113,7 @@
         <button id="open-search-btn" class="search-trigger" type="button">
           <span class="search-trigger-inner">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <span>Tìm nhanh khái niệm, file code, câu hỏi...</span>
+            <span>Tìm nhanh Mảng 1–6, bài học, file code, câu hỏi...</span>
           </span>
           <kbd>Ctrl + K</kbd>
         </button>
@@ -110,10 +122,10 @@
       <div class="topbar-controls">
         <select id="global-member-filter" class="member-select" aria-label="Lọc theo thành viên">
           <option value="all">Cả nhóm aespa (4 thành viên)</option>
-          <option value="binh">Lê Phú Bình (Modular RAG &amp; NLU)</option>
-          <option value="huan">Phạm Ngọc Huân (ChromaDB &amp; Web)</option>
-          <option value="thieu">Hà Trung Hiếu (Crawler 1 &amp; Preprocess)</option>
-          <option value="dhieu">Lê Duy Hiếu (Crawler 2 &amp; Test 187 ca)</option>
+          <option value="binh">Lê Phú Bình (Mảng 4, 5, 6 + lõi Mảng 1, 3)</option>
+          <option value="huan">Phạm Ngọc Huân (Mảng 2 &amp; Web Mảng 3)</option>
+          <option value="thieu">Hà Trung Hiếu (Mảng 1: Cào &amp; Sạch)</option>
+          <option value="dhieu">Lê Duy Hiếu (Mảng 1 &amp; Test Mảng 6)</option>
         </select>
 
         <button id="show-all-stages-btn" class="btn btn-soft" type="button" title="Xem nối tiếp toàn bộ 3 giai đoạn">Xem cả 3 giai đoạn</button>
@@ -125,17 +137,17 @@
     </header>
 
     <main class="content-container">
-      <!-- HERO 3 GIAI ĐOẠN HỌC TẬP MÀU SẮC RÕ RỆT -->
+      <!-- HERO 3 GIAI ĐOẠN · 6 MẢNG THỐNG NHẤT -->
       <section class="hero-banner">
         <div class="hero-top-row">
           <div>
             <span class="hero-pill">Cẩm nang đồ án nhóm aespa · MAT1206E · VNU-HUS</span>
-            <h2>Học Đồ Án Hanoi Explorer AI Theo 3 Giai Đoạn</h2>
+            <h2>Học Toàn Bộ Đồ Án Theo 6 Mảng Chính &amp; 3 Giai Đoạn</h2>
             <p>
-              Không cần đọc tất cả cùng một lúc để bị ngộp. Hãy đi lần lượt từng bước:
-              <strong>Giai đoạn 1</strong> hiểu sơ bức tranh lớn &amp; việc của từng người $\rightarrow$
-              <strong>Giai đoạn 2</strong> học tuần tự từng khái niệm &amp; file code $\rightarrow$
-              <strong>Giai đoạn 3</strong> đào sâu công thức Toán và luyện vấn đáp với thầy.
+              Toàn bộ hệ thống chỉ gồm đúng <strong>6 Mảng chức năng</strong> xuyên suốt từ đầu tới cuối:
+              <strong>Giai đoạn 1</strong> hiểu sơ bức tranh chung bằng tiếng Việt đời thường $\rightarrow$
+              <strong>Giai đoạn 2</strong> mở từng Mảng 1 đến 6 học 3–4 bài cốt lõi kèm luôn file code của Mảng đó $\rightarrow$
+              <strong>Giai đoạn 3</strong> đào sâu Toán/thuật toán và luyện trả lời 28 câu hỏi của thầy.
             </p>
           </div>
         </div>
@@ -144,19 +156,19 @@
           <button type="button" class="stage-card stage-card-1 active" data-pick-stage="1">
             <div class="stage-card-top">
               <span class="stage-badge">GIAI ĐOẠN 1</span>
-              <span class="stage-time">~10 phút · Cho người mới</span>
+              <span class="stage-time">~10 phút · Cho người số 0</span>
             </div>
-            <h3>Hiểu Sơ Tổng Quan &amp; Ai Làm Gì</h3>
-            <p>Nắm nhanh đề tài, công nghệ sử dụng, dây chuyền 4 thành viên, sơ đồ luồng &amp; xem mô hình chạy thử 7 trạm.</p>
+            <h3>Hiểu Sơ 6 Mảng &amp; Ai Làm Phần Nào</h3>
+            <p>Không ném thuật ngữ lạ hay JSON code. Nhìn sơ đồ 6 Mảng, biết việc của 4 người và gõ thử câu hỏi chạy thật.</p>
           </button>
 
           <button type="button" class="stage-card stage-card-2" data-pick-stage="2">
             <div class="stage-card-top">
               <span class="stage-badge">GIAI ĐOẠN 2</span>
-              <span class="stage-time">~25 phút · Học tuần tự</span>
+              <span class="stage-time">~25 phút · Học từng Mảng</span>
             </div>
-            <h3>Khái Niệm Theo Thứ Tự &amp; Từng File Code</h3>
-            <p>Giải thích 28 khái niệm từ Crawler đến RAG bằng ẩn dụ siêu dễ hiểu (ẩn Toán nặng) + Giải phẫu cây thư mục.</p>
+            <h3>Học Lần Lượt Mảng 1 → 6 &amp; File Code</h3>
+            <p>Chọn Mảng nào học luôn 3–4 kiến thức cần dùng + đọc ngay các file code của riêng Mảng đó ở cùng một màn hình.</p>
           </button>
 
           <button type="button" class="stage-card stage-card-3" data-pick-stage="3">
@@ -164,77 +176,72 @@
               <span class="stage-badge">GIAI ĐOẠN 3</span>
               <span class="stage-time">~30 phút · Chinh phục thầy</span>
             </div>
-            <h3>Mở Rộng Bản Chất Sâu &amp; Luyện Vấn Đáp</h3>
-            <p>Đào sâu công thức Toán (Self-Attention, Cosine, HNSW, NDCG), 3 bàn thí nghiệm, 187 ca test &amp; 28 câu xoáy bản chất.</p>
+            <h3>Đào Sâu Bản Chất Toán &amp; Thi Thử Vấn Đáp</h3>
+            <p>Mở 12 chuyên đề sâu theo 6 Mảng, kéo 3 phòng Lab tương tác, nắm số liệu 187 ca &amp; luyện Flashcard bấm giờ 60s.</p>
           </button>
         </div>
       </section>
+
+      <!-- Banner thông báo khi đang lọc 1 thành viên -->
+      <div id="active-member-banner" class="active-filter-banner hidden"></div>
 
       <!-- ================= GIAI ĐOẠN 1 ================= -->
       <div class="stage-view" data-stage-panel="1">
         <section id="sec-s1-overview" class="study-section">
           <div class="section-header header-s1">
             <span class="section-tag tag-s1">GIAI ĐOẠN 1 · PHẦN 1.1 · HIỂU TRONG 5 PHÚT</span>
-            <h2>Đồ Án Này Là Gì? Ai Làm Phần Nào &amp; Dùng Công Nghệ Gì?</h2>
-            <p class="section-lead">Chưa có thuật ngữ Toán phức tạp — chỉ cần đọc 3 khối này để biết ngay toàn bộ nhóm mình đang xây dựng cái gì.</p>
+            <h2>Đồ Án Này Là Gì? Ai Làm Mảng Nào &amp; Dùng Công Nghệ Gì?</h2>
+            <p class="section-lead">100% ngôn ngữ đời thường — chưa có công thức Toán hay ký hiệu kỹ thuật rối rắm để ai mới mở lên cũng nắm được ngay.</p>
           </div>
           <div id="s1-overview-mount"></div>
         </section>
 
         <section id="sec-s1-flow" class="study-section">
           <div class="section-header header-s1">
-            <span class="section-tag tag-s1">GIAI ĐOẠN 1 · PHẦN 1.2 · BỨC TRANH CẤU TRÚC &amp; CHUYỂN ĐỘNG</span>
-            <h2>Cấu Trúc Tổng Quát Hệ Thống &amp; Xem Câu Hỏi Chạy Thực Tế</h2>
-            <p class="section-lead">Bấm vào từng khối trên sơ đồ màu để xem nó làm nhiệm vụ gì, sau đó tự gõ thử 1 câu hỏi vào Mô hình chuyển động 7 trạm bên dưới.</p>
+            <span class="section-tag tag-s1">GIAI ĐOẠN 1 · PHẦN 1.2 · SƠ ĐỒ 6 MẢNG &amp; CHẠY THỬ CÂU HỎI</span>
+            <h2>6 Mảng Xử Lý Từ Dữ Liệu Thô Đến Câu Trả Lời Trên Web</h2>
+            <p class="section-lead">Bấm từng Mảng trên sơ đồ để xem nó nhận gì vào và đưa gì ra; rồi gõ thử 1 câu hỏi bên dưới để thấy 4 Mảng Online phối hợp ra sao.</p>
           </div>
           <div id="s1-arch-mount"></div>
           <div id="s1-flow-sim-mount"></div>
           <div class="stage-next-banner next-s2">
             <div>
-              <strong>Đã nắm bức tranh tổng quan và vai trò của 4 thành viên?</strong>
-              <p>Chuyển sang Giai đoạn 2 để học lần lượt 28 khái niệm theo đúng thứ tự từ Crawler tới RAG và xem kỹ từng file code.</p>
+              <strong>Đã nắm bức tranh 6 Mảng và vai trò của 4 thành viên?</strong>
+              <p>Chuyển sang Giai đoạn 2 để mở từng Mảng (Mảng 1 → Mảng 6), học kiến thức cốt lõi đi kèm luôn các file code thực tế của từng Mảng.</p>
             </div>
-            <button type="button" class="btn btn-stage-2" data-pick-stage="2">Sang Giai đoạn 2: Học tuần tự →</button>
+            <button type="button" class="btn btn-stage-2" data-pick-stage="2">Sang Giai đoạn 2: Học từng Mảng (1 → 6) →</button>
           </div>
         </section>
       </div>
 
       <!-- ================= GIAI ĐOẠN 2 ================= -->
       <div class="stage-view" data-stage-panel="2">
-        <section id="sec-s2-concepts" class="study-section">
+        <section id="sec-s2-pillars" class="study-section">
           <div class="section-header header-s2">
-            <span class="section-tag tag-s2">GIAI ĐOẠN 2 · PHẦN 2.1 · HỌC TUẦN TỰ 6 CHẶNG</span>
-            <h2>Giải Thích 28 Khái Niệm Theo Đúng Thứ Tự (Dễ Hiểu, Không Ngộp)</h2>
+            <span class="section-tag tag-s2">GIAI ĐOẠN 2 · PHẦN 2.1 · HỌC TUẦN TỰ TỪNG MẢNG (1 → 6)</span>
+            <h2>Học Theo Từng Mảng: Kiến Thức Cần Dùng + File Code Ngay Cùng Một Chỗ</h2>
             <p class="section-lead">
-              Mặc định chỉ hiển thị <strong>Tóm tắt 1 câu + Giải thích đời thường + File áp dụng</strong>. Nếu muốn xem trước công thức Toán sâu của khái niệm nào, bạn bấm nút mở ngay trên thẻ đó.
+              Bấm chọn 1 trong 6 Mảng bên dưới. Mỗi Mảng chỉ gồm <strong>3–4 bài giải thích dễ hiểu</strong> gắn thẳng với <strong>các file code thật của đúng Mảng đó</strong> — không còn phải đọc rời rạc hay cuộn đi tìm file.
             </p>
           </div>
-          <div class="concepts-toolbar">
-            <div class="filter-bar" id="concept-stage-tabs" style="margin-bottom:0;"></div>
-            <div class="concepts-view-controls">
-              <input id="concept-inline-search" class="inline-search-input" type="text" placeholder="Lọc nhanh tên khái niệm..." />
-              <div class="control-pill-group" role="group">
-                <button id="concept-view-detailed" class="view-toggle-btn active" type="button">Thẻ từng bước</button>
-                <button id="concept-view-compact" class="view-toggle-btn" type="button">Bảng tóm tắt 28 dòng</button>
-              </div>
-            </div>
-          </div>
-          <div id="concepts-mount"></div>
+          <div id="s2-return-banner"></div>
+          <div id="s2-pillar-stepper"></div>
+          <div id="s2-pillar-workspace"></div>
         </section>
 
-        <section id="sec-s2-files" class="study-section">
+        <section id="sec-s2-repo-docs" class="study-section">
           <div class="section-header header-s2">
-            <span class="section-tag tag-s2">GIAI ĐOẠN 2 · PHẦN 2.2 · CODEBASE X-RAY</span>
-            <h2>Giải Phẫu Cấu Trúc Thư Mục &amp; Từng File Mã Nguồn Nhóm</h2>
+            <span class="section-tag tag-s2">GIAI ĐOẠN 2 · PHẦN 2.2 · TÀI LIỆU NỘP MÔN &amp; TRA CỨU TOÀN REPO</span>
+            <h2>Hồ Sơ Chung Của Nhóm &amp; Toàn Cảnh Cây 32 File Trong GitHub</h2>
             <p class="section-lead">
-              Bấm vào từng file trong cây thư mục bên trái (đã gắn chấm màu theo thành viên phụ trách) để biết file đó nhận gì vào, trả gì ra và chứa những hàm nào.
+              Xem 4 nhóm tài liệu nộp môn (README, Rubrics, Báo cáo LaTeX, Slide) hoặc bung cây toàn bộ 32 file nếu cần đối chiếu chéo nhanh giữa các Mảng.
             </p>
           </div>
-          <div id="files-mount"></div>
+          <div id="s2-repo-docs-mount"></div>
           <div class="stage-next-banner next-s3">
             <div>
-              <strong>Đã hiểu rõ các khái niệm và biết từng file code làm nhiệm vụ gì?</strong>
-              <p>Bước sang Giai đoạn 3 để đào sâu công thức Toán học, chơi 3 Lab tương tác, xem số liệu 187 ca kiểm thử và luyện trả lời các câu thầy hay xoáy.</p>
+              <strong>Đã đi qua các Mảng và biết file code nào làm gì?</strong>
+              <p>Bước sang Giai đoạn 3 để học sâu bản chất Toán học &amp; Thuật toán (nâng cấp từ GĐ2), thực hành trên 3 Lab và luyện vấn đáp bấm giờ với thầy.</p>
             </div>
             <button type="button" class="btn btn-stage-3" data-pick-stage="3">Sang Giai đoạn 3: Đào sâu &amp; Vấn đáp →</button>
           </div>
@@ -245,30 +252,30 @@
       <div class="stage-view" data-stage-panel="3">
         <section id="sec-s3-deep" class="study-section">
           <div class="section-header header-s3">
-            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.1 · NÂNG CẤP CHIỀU SÂU TỪ GIAI ĐOẠN 2</span>
-            <h2>Mở Rộng Bản Chất Toán Học, Thuật Toán &amp; 3 Phòng Thí Nghiệm Tương Tác</h2>
+            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.1 · ĐÀO SÂU BẢN CHẤT &amp; PHÒNG LAB TOÁN HỌC</span>
+            <h2>12 Chuyên Đề Bản Chất Toán/Thuật Toán (Theo 6 Mảng) &amp; 3 Phòng Thí Nghiệm</h2>
             <p class="section-lead">
-              Phần nâng cấp chuyên sâu dành để đối đáp khi thầy hỏi bản chất: <em>"Vì sao chia $\sqrt{d_k}$?", "Cosine liên hệ gì với Euclid?", "Vì sao tái chuẩn hóa trọng số?", "HNSW khác gì IVF/PQ?"</em>.
+              Đọc lý thuyết chuyên sâu trước để hiểu rõ công thức ($Q, K, V / \sqrt{d_k}$, Cosine vs Euclid, Trọng số động, NDCG@5), rồi kéo thanh trượt ở 3 Lab thực hành ngay bên dưới.
             </p>
           </div>
-          <div id="s3-labs-mount"></div>
           <div id="s3-deep-concepts-mount"></div>
+          <div id="s3-labs-mount"></div>
         </section>
 
         <section id="sec-s3-eval" class="study-section">
           <div class="section-header header-s3">
-            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.2 · SỐ LIỆU &amp; PHẢN BIỆN DỮ LIỆU</span>
-            <h2>Dữ Liệu 1.691 Địa Điểm, 14 Trường Schema &amp; Thực Nghiệm 187 Ca</h2>
-            <p class="section-lead">Nắm trọn các con số thật, 17 xung đột thể loại, 22 lỗi baseline đã sửa về 0 và bảng 10 endpoint Flask API.</p>
+            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.2 · SỐ LIỆU THỰC NGHIỆM &amp; PHẢN BIỆN DỮ LIỆU</span>
+            <h2>Phân Bố 1.691 Địa Điểm, 22 Lỗi Đã Sửa &amp; Kết Quả 187 Ca Kiểm Thử</h2>
+            <p class="section-lead">Nắm trọn các con số thực nghiệm, 17 xung đột thể loại, 14 trường dữ liệu, 13 metadata ChromaDB và 10 endpoint Flask API.</p>
           </div>
           <div id="evaluation-mount"></div>
         </section>
 
         <section id="sec-s3-viva" class="study-section">
           <div class="section-header header-s3">
-            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.3 · TRỌNG TÂM 16/40 ĐIỂM HỎI ĐÁP</span>
-            <h2>Kho 28 Câu Hỏi Vấn Đáp Sâu (Đáp Án 30 Giây &amp; 2 Phút)</h2>
-            <p class="section-lead">Lọc theo 7 chủ đề hoặc lọc theo từng thành viên. Có nút che/hiện đáp án để tự kiểm tra trí nhớ trước khi bảo vệ.</p>
+            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.3 · NGÂN HÀNG VẤN ĐÁP (16/40 ĐIỂM CÁ NHÂN)</span>
+            <h2>28 Câu Hỏi Thầy Hay Xoáy — Chia Theo Đúng 6 Mảng + Tình Huống Thực Chiến</h2>
+            <p class="section-lead">Mỗi câu có 2 tầng đáp án: <strong>Trả lời trực diện 30 giây</strong> và <strong>Đào sâu bản chất 2 phút</strong>. Có nút che đáp án để tự nhẩm trước.</p>
           </div>
           <div class="filter-bar" id="viva-category-tabs"></div>
           <div id="viva-mount"></div>
@@ -276,19 +283,19 @@
 
         <section id="sec-s3-trainer" class="study-section">
           <div class="section-header header-s3">
-            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.4 · TỔNG ÔN THỰC CHIẾN</span>
-            <h2>Phòng Thi Thử Bấm Giờ 60s, Tờ Phao 1 Trang &amp; Checklist Bảo Vệ</h2>
-            <p class="section-lead">Luyện phản xạ bốc ngẫu nhiên câu hỏi như trên hội đồng bảo vệ và rà lại Tờ phao tóm tắt 1 trang trước giờ trình bày.</p>
+            <span class="section-tag tag-s3">GIAI ĐOẠN 3 · PHẦN 3.4 · PHÒNG THI THỬ &amp; TỜ PHAO 1 TRANG</span>
+            <h2>Luyện Phản Xạ Bấm Giờ 60s &amp; Tờ Phao Tổng Hợp Trước Giờ Bảo Vệ</h2>
+            <p class="section-lead">Bốc ngẫu nhiên câu hỏi theo từng Mảng (tự động đồng bộ với người đang lọc ở thanh trên) và rà lại một lượt mọi con số vàng trước khi lên trình bày.</p>
           </div>
-          <div id="s3-cheatsheet-mount"></div>
           <div id="trainer-mount"></div>
+          <div id="s3-cheatsheet-mount"></div>
         </section>
       </div>
     </main>
 
     <footer class="site-footer">
       <p>
-        <strong>Web Học Tập 3 Giai Đoạn — Hanoi Explorer AI</strong> · Nhóm <strong>aespa</strong> (Lê Phú Bình, Phạm Ngọc Huân, Hà Trung Hiếu, Lê Duy Hiếu) · MAT1206E – VNU-HUS.
+        <strong>Web Học Tập 6 Mảng × 3 Giai Đoạn — Hanoi Explorer AI</strong> · Nhóm <strong>aespa</strong> (Lê Phú Bình, Phạm Ngọc Huân, Hà Trung Hiếu, Lê Duy Hiếu) · MAT1206E – VNU-HUS.
       </p>
     </footer>
   </div>
@@ -297,13 +304,13 @@
   <div id="search-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="search-modal-title">Tìm kiếm nhanh toàn bộ 3 giai đoạn</h3>
+        <h3 id="search-modal-title">Tìm nhanh toàn bộ 6 Mảng &amp; 3 Giai đoạn</h3>
         <button id="close-search-btn" class="icon-btn" type="button" aria-label="Đóng tìm kiếm">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <input id="global-search-input" class="search-modal-input" type="text"
-             placeholder="Gõ từ khóa: HNSW, QueryProcessor, _eligible, NDCG, 64 RLock, Chùa Láng" />
+             placeholder="Gõ từ khóa: Mảng 4, ChromaDB, Chùa Láng, _eligible, NDCG, 64 RLock..." />
       <div id="global-search-results" class="search-results-list"></div>
     </div>
   </div>
